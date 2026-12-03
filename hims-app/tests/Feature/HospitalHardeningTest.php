@@ -201,16 +201,25 @@ class HospitalHardeningTest extends TestCase
     public function test_department_changes_are_audited(): void
     {
         $admin = $this->user('admin');
-
-        $this->actingAs($admin)->post(route('departments.store'), [
+        $deptId = (string) Str::uuid();
+        DB::table('departments')->insert([
+            'department_id' => $deptId,
             'name' => 'Dialysis Unit',
             'department_code' => 'DIAL',
+            'is_clinical' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($admin)->put(route('departments.update', $deptId), [
+            'name' => 'Renal Dialysis Unit',
+            'department_code' => 'RDU',
             'is_clinical' => 1,
         ])->assertRedirect();
 
         $this->assertDatabaseHas('audit_trails', [
-            'action' => 'http_post',
-            'resource_type' => 'departments.store',
+            'action' => 'http_put',
+            'resource_type' => 'departments.update',
             'user_id' => (string) $admin->id,
         ]);
     }
@@ -218,9 +227,18 @@ class HospitalHardeningTest extends TestCase
     public function test_failed_validation_is_not_audited_and_secrets_are_redacted(): void
     {
         $admin = $this->user('admin');
+        $deptId = (string) Str::uuid();
+        DB::table('departments')->insert([
+            'department_id' => $deptId,
+            'name' => 'ICU Ward',
+            'department_code' => 'ICU',
+            'is_clinical' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
-        $this->actingAs($admin)->post(route('departments.store'), ['name' => ''])->assertSessionHasErrors('name');
-        $this->assertDatabaseMissing('audit_trails', ['resource_type' => 'departments.store']);
+        $this->actingAs($admin)->put(route('departments.update', $deptId), ['name' => ''])->assertSessionHasErrors('name');
+        $this->assertDatabaseMissing('audit_trails', ['resource_type' => 'departments.update']);
 
         $this->actingAs($admin)->post(route('settings.record-access-password'), [
             'current_admin_password' => 'password',

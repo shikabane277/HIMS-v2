@@ -13,44 +13,44 @@
 <div class="row g-3 mb-4">
     <div class="col-sm-6 col-xl-3">
         @if($is_trainee ?? false)
-        <div class="stat-card animate-in">
+        <a href="{{ route('profile.edit') }}" class="stat-card animate-in">
             <div class="stat-icon"><i class="bi bi-calendar-range"></i></div>
             <div class="stat-value" style="font-size:20px">{{ ! empty($access_expires_at) ? \Carbon\Carbon::parse($access_expires_at)->format('M j, Y') : '—' }}</div>
             <div class="stat-label">Access Until</div>
             <div class="stat-change {{ ! empty($access_expires_at) && \Carbon\Carbon::parse($access_expires_at)->diffInDays(now(), true) <= 14 ? 'down' : 'up' }}"><i class="bi bi-hourglass-split"></i>
                 {{ ! empty($access_expires_at) ? (int) ceil(now()->diffInDays(\Carbon\Carbon::parse($access_expires_at), false)).' day(s) left' : 'No end date set' }}</div>
-        </div>
+        </a>
         @else
-        <div class="stat-card animate-in">
+        <a href="{{ route('performance.reviews.index') }}" class="stat-card animate-in">
             <div class="stat-icon"><i class="bi bi-star"></i></div>
             <div class="stat-value">{{ $stats['latest_score'] ? number_format($stats['latest_score'],2) : '—' }}</div>
             <div class="stat-label">Latest Review Score</div>
             <div class="stat-change up"><i class="bi bi-bar-chart"></i> Out of 5.00</div>
-        </div>
+        </a>
         @endif
     </div>
     <div class="col-sm-6 col-xl-3">
-        <div class="stat-card animate-in" style="animation-delay:.06s">
+        <a href="{{ route('competency.index') }}" class="stat-card animate-in" style="animation-delay:.06s">
             <div class="stat-icon"><i class="bi bi-bullseye"></i></div>
             <div class="stat-value">{{ $stats['open_gaps'] ?? 0 }}</div>
             <div class="stat-label">Open Skill Gaps</div>
             <div class="stat-change {{ ($stats['open_gaps'] ?? 0) > 0 ? 'down' : 'up' }}"><i class="bi bi-bullseye"></i> Below required level</div>
-        </div>
+        </a>
     </div>
     <div class="col-sm-6 col-xl-3">
-        <div class="stat-card animate-in" style="animation-delay:.12s">
+        <a href="{{ route('learning.index') }}" class="stat-card animate-in" style="animation-delay:.12s">
             <div class="stat-icon"><i class="bi bi-book"></i></div>
             <div class="stat-value">{{ $stats['courses_active'] ?? 0 }}</div>
             <div class="stat-label">Courses In Progress</div>
             <div class="stat-change up"><i class="bi bi-check2-circle"></i> {{ $stats['courses_completed'] ?? 0 }} completed</div>
-        </div>
+        </a>
     </div>
     <div class="col-sm-6 col-xl-3">
-        <div class="stat-card animate-in" style="animation-delay:.18s">
+        <a href="{{ route('learning.cpd.index') }}" class="stat-card animate-in" style="animation-delay:.18s">
             <div class="stat-icon"><i class="bi bi-clock"></i></div>
             <div class="stat-value">{{ $stats['cpd_hours_year'] ?? 0 }}</div>
             <div class="stat-label">CPD Hours (12 mo)</div>
-        </div>
+        </a>
     </div>
 </div>
 

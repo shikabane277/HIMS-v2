@@ -2,81 +2,81 @@
 
 <div class="row g-3 mb-4">
     <div class="col-sm-6 col-xl-3">
-        <div class="stat-card animate-in">
+        <a href="{{ route('employees.index') }}" class="stat-card animate-in">
             <div class="stat-icon"><i class="bi bi-people"></i></div>
             <div class="stat-value">{{ $stats['headcount'] ?? 0 }}</div>
             <div class="stat-label">Active Employees</div>
             <div class="stat-change up"><i class="bi bi-people"></i> {{ ($headcount_by_department ?? collect())->count() }} departments</div>
-        </div>
+        </a>
     </div>
     <div class="col-sm-6 col-xl-3">
-        <div class="stat-card animate-in" style="animation-delay:.06s">
+        <a href="{{ route('performance.reviews.index') }}" class="stat-card animate-in" style="animation-delay:.06s">
             <div class="stat-icon"><i class="bi bi-clipboard-data"></i></div>
             <div class="stat-value">{{ $stats['pending_reviews'] ?? 0 }}</div>
             <div class="stat-label">Reviews In Progress</div>
             <div class="stat-change up"><i class="bi bi-arrow-up-right"></i> Not yet completed</div>
-        </div>
+        </a>
     </div>
     <div class="col-sm-6 col-xl-3">
-        <div class="stat-card animate-in" style="animation-delay:.12s">
+        <a href="{{ route('competency.credentials.index') }}" class="stat-card animate-in" style="animation-delay:.12s">
             <div class="stat-icon"><i class="bi bi-exclamation-circle"></i></div>
             <div class="stat-value">{{ $stats['expiring_credentials'] ?? 0 }}</div>
             <div class="stat-label">Expiring Licenses</div>
             <div class="stat-change down"><i class="bi bi-exclamation-triangle"></i> {{ $stats['expired_credentials'] ?? 0 }} already expired</div>
-        </div>
+        </a>
     </div>
     <div class="col-sm-6 col-xl-3">
-        <div class="stat-card animate-in" style="animation-delay:.18s">
+        <a href="{{ route('competency.gap.index') }}" class="stat-card animate-in" style="animation-delay:.18s">
             <div class="stat-icon"><i class="bi bi-bullseye"></i></div>
             <div class="stat-value">{{ $stats['critical_gaps'] ?? 0 }}</div>
             <div class="stat-label">Critical Skill Gaps</div>
             <div class="stat-change down"><i class="bi bi-dash-circle"></i> 2+ levels below required</div>
-        </div>
+        </a>
     </div>
 </div>
 
 <div class="row g-3 mb-4">
     <div class="col-sm-6 col-xl-3">
-        <div class="stat-card animate-in">
+        <a href="{{ route('learning.index') }}" class="stat-card animate-in">
             <div class="stat-icon"><i class="bi bi-mortarboard"></i></div>
             <div class="stat-value">{{ $stats['active_enrollments'] ?? 0 }}</div>
             <div class="stat-label">Active Enrollments</div>
-        </div>
+        </a>
     </div>
     <div class="col-sm-6 col-xl-3">
-        <div class="stat-card animate-in" style="animation-delay:.06s">
+        <a href="{{ route('training.index') }}" class="stat-card animate-in" style="animation-delay:.06s">
             <div class="stat-icon"><i class="bi bi-calendar-event"></i></div>
             <div class="stat-value">{{ $stats['upcoming_sessions'] ?? 0 }}</div>
             <div class="stat-label">Upcoming Sessions</div>
-        </div>
+        </a>
     </div>
     <div class="col-sm-6 col-xl-3">
-        <div class="stat-card animate-in" style="animation-delay:.12s">
+        <a href="{{ route('learning.assignments.index') }}" class="stat-card animate-in" style="animation-delay:.12s">
             <div class="stat-icon"><i class="bi bi-exclamation-triangle"></i></div>
             <div class="stat-value">{{ $stats['overdue_training'] ?? 0 }}</div>
             <div class="stat-label">Overdue Required Training</div>
             <div class="stat-change down"><i class="bi bi-clock-history"></i> Past the required-by date</div>
-        </div>
+        </a>
     </div>
     @if(isset($system))
     <div class="col-sm-6 col-xl-3">
-        <div class="stat-card animate-in" style="animation-delay:.18s">
+        <a href="{{ route('users.index') }}" class="stat-card animate-in" style="animation-delay:.18s">
             <div class="stat-icon"><i class="bi bi-shield-lock"></i></div>
             <div class="stat-value">{{ $system['user_accounts'] ?? 0 }}</div>
             <div class="stat-label">Login Accounts</div>
             @if(($system['unlinked_accounts'] ?? 0) > 0)
             <div class="stat-change down"><i class="bi bi-link-45deg"></i> {{ $system['unlinked_accounts'] }} not linked to staff</div>
             @endif
-        </div>
+        </a>
     </div>
     @elseif(isset($unassessed_employees))
     <div class="col-sm-6 col-xl-3">
-        <div class="stat-card animate-in" style="animation-delay:.18s">
+        <a href="{{ route('competency.index') }}" class="stat-card animate-in" style="animation-delay:.18s">
             <div class="stat-icon"><i class="bi bi-pencil-square"></i></div>
             <div class="stat-value">{{ $unassessed_employees }}</div>
             <div class="stat-label">Never Assessed</div>
             <div class="stat-change down"><i class="bi bi-exclamation-circle"></i> No competency record</div>
-        </div>
+        </a>
     </div>
     @endif
 </div>
@@ -149,7 +149,7 @@
 </div>
 
 <div class="row g-3 mb-4">
-    <div class="col-lg-8">
+    <div class="col-12">
         <div class="hims-card animate-in">
             <div class="card-header">
                 <h5><i class="bi bi-activity"></i> Recent Performance Reviews</h5>
@@ -176,29 +176,6 @@
                         @endforelse
                     </tbody>
                 </table>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-lg-4">
-        <div class="hims-card animate-in" style="animation-delay:.06s">
-            <div class="card-header"><h5>🚀 Quick Actions</h5></div>
-            <div class="card-body d-flex flex-column gap-2">
-                @can('manage-review-cycles')
-                <a href="{{ route('performance.index', ['new' => 'cycle']) }}" class="btn-hims btn-hims-primary" style="justify-content:center"><i class="bi bi-plus-circle"></i> New Review Cycle</a>
-                @endcan
-                @can('manage-performance')
-                <a href="{{ route('performance.reviews.create') }}" class="btn-hims btn-hims-outline" style="justify-content:center"><i class="bi bi-clipboard-check"></i> Start a Review</a>
-                @endcan
-                @can('manage-competency')
-                <a href="{{ route('competency.index', ['new' => 'assessment']) }}" class="btn-hims btn-hims-ghost" style="justify-content:center"><i class="bi bi-bullseye"></i> Record Assessment</a>
-                @endcan
-                @can('manage-training')
-                <a href="{{ route('training.index') }}" class="btn-hims btn-hims-ghost" style="justify-content:center"><i class="bi bi-calendar-plus"></i> Schedule Training</a>
-                @endcan
-                @can('manage-succession')
-                <a href="{{ route('succession.candidates.create') }}" class="btn-hims btn-hims-ghost" style="justify-content:center"><i class="bi bi-person-plus"></i> Nominate Candidate</a>
-                @endcan
             </div>
         </div>
     </div>

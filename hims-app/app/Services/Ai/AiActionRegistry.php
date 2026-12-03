@@ -327,17 +327,7 @@ final class AiActionRegistry
             'params' => [],
         ],
 
-        // ── Departments / Users (Employee CRUD removed: synced from HR1 & HR2) ──
-        'department.create' => [
-            'route' => 'departments.store',
-            'label' => 'Create a department',
-            'table' => 'departments',
-            'pk' => 'department_id',
-            'params' => [
-                'name' => 'department name, must be unique',
-                'department_code' => 'optional code',
-            ],
-        ],
+        // ── Users (Employee & Department creation removed: provided by Core HR / HR1 & HR2) ──
         'user.create' => [
             'route' => 'users.store',
             'label' => 'Create a login account',

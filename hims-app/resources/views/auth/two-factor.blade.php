@@ -69,6 +69,36 @@
         }
         .divider { display:flex;align-items:center;gap:12px;margin:22px 0;color:#d1d5db;font-size:12px; }
         .divider::before,.divider::after { content:'';flex:1;height:1px;background:#e5e7eb; }
+        .otp-timer {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 9px 14px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            font-size: 13px;
+            font-weight: 600;
+            background: #f0fdfa;
+            border: 1px solid #99f6e4;
+            color: #0f766e;
+            transition: background-color .2s, border-color .2s, color .2s;
+        }
+        .otp-timer.warning {
+            background: #fffbeb;
+            border-color: #fde68a;
+            color: #92400e;
+        }
+        .otp-timer.expired {
+            background: #fef2f2;
+            border-color: #fecaca;
+            color: #b91c1c;
+        }
+        .otp-timer-value {
+            font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace;
+            font-variant-numeric: tabular-nums;
+            font-weight: 700;
+        }
     </style>
 </head>
 <body>
@@ -98,6 +128,25 @@
                 The 6-character code must be entered with exact <strong>uppercase</strong> and <strong>lowercase</strong> characters.
             </div>
         </div>
+
+        @if(isset($expiresInSeconds) && $expiresInSeconds !== null)
+            <div
+                id="otp-countdown"
+                class="otp-timer {{ $expiresInSeconds <= 0 ? 'expired' : ($expiresInSeconds <= 60 ? 'warning' : '') }}"
+                data-seconds="{{ (int) $expiresInSeconds }}"
+                role="status"
+                aria-live="polite"
+            >
+                <i class="bi {{ $expiresInSeconds <= 0 ? 'bi-clock-history' : 'bi-hourglass-split' }}" id="otp-countdown-icon"></i>
+                <span id="otp-countdown-text">
+                    @if($expiresInSeconds > 0)
+                        Code expires in <span class="otp-timer-value" id="otp-countdown-value">{{ sprintf('%02d:%02d', intdiv((int) $expiresInSeconds, 60), (int) $expiresInSeconds % 60) }}</span>
+                    @else
+                        This verification code has expired. Click <strong>Resend Code</strong> for a new one.
+                    @endif
+                </span>
+            </div>
+        @endif
 
         @if(session('status'))
             <div class="hims-alert success" data-auto-dismiss style="margin-bottom:16px">
@@ -171,5 +220,50 @@
         </div>
     </div>
 </div>
+<script>
+    (function () {
+        const box = document.getElementById('otp-countdown');
+        if (!box) return;
+
+        const initialSeconds = parseInt(box.dataset.seconds || '0', 10);
+        if (!Number.isFinite(initialSeconds) || initialSeconds <= 0) return;
+
+        const deadline = Date.now() + initialSeconds * 1000;
+        const icon = document.getElementById('otp-countdown-icon');
+        const text = document.getElementById('otp-countdown-text');
+
+        function formatTime(totalSeconds) {
+            const mins = Math.floor(totalSeconds / 60);
+            const secs = totalSeconds % 60;
+            return String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+        }
+
+        function tick() {
+            const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+
+            if (remaining <= 0) {
+                box.classList.remove('warning');
+                box.classList.add('expired');
+                if (icon) icon.className = 'bi bi-clock-history';
+                if (text) {
+                    text.innerHTML = 'This verification code has expired. Click <strong>Resend Code</strong> for a new one.';
+                }
+                clearInterval(timer);
+                return;
+            }
+
+            box.classList.toggle('warning', remaining <= 60);
+            const valueEl = document.getElementById('otp-countdown-value');
+            if (valueEl) {
+                valueEl.textContent = formatTime(remaining);
+            } else if (text) {
+                text.innerHTML = 'Code expires in <span class="otp-timer-value" id="otp-countdown-value">' + formatTime(remaining) + '</span>';
+            }
+        }
+
+        tick();
+        const timer = setInterval(tick, 1000);
+    })();
+</script>
 </body>
 </html>

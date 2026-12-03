@@ -412,27 +412,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 return view('departments.index', compact('depts', 'employees'));
             })->name('index');
 
-            Route::post('/', function (Request $request) {
-                $request->validate([
-                    'name' => 'required|string|max:150|unique:departments,name',
-                    'department_code' => 'nullable|string|max:20|unique:departments,department_code',
-                    'head_employee_id' => 'nullable|string|exists:employees,employee_id',
-                    'is_clinical' => 'nullable|boolean',
-                    'is_active' => 'nullable|boolean',
-                ]);
-                DB::table('departments')->insert([
-                    'department_id' => Str::uuid(),
-                    'name' => $request->name,
-                    'department_code' => $request->department_code ?: null,
-                    'head_employee_id' => $request->head_employee_id ?: null,
-                    'is_clinical' => $request->boolean('is_clinical'),
-                    'is_active' => $request->has('is_active') ? $request->boolean('is_active') : true,
-                    'created_at' => now(), 'updated_at' => now(),
-                ]);
-
-                return redirect()->route('departments.index')->with('success', 'Department added.');
-            })->name('store');
-
             Route::put('/{id}', function (Request $request, string $id) {
                 $dept = DB::table('departments')->where('department_id', $id)->first();
                 abort_if(! $dept, 404);

@@ -575,6 +575,12 @@ body.ai-resizing { cursor: col-resize; user-select: none; }
     position: relative;
     overflow: hidden;
 }
+a.stat-card {
+    display: block;
+    text-decoration: none;
+    color: inherit;
+    cursor: pointer;
+}
 .stat-card::after {
     content: '';
     position: absolute;
@@ -2530,3 +2536,213 @@ body:has(#ai-rail.open) .d-flex.justify-content-between.align-items-center {
 .text-primary-hims { color: var(--hims-primary) !important; }
 .bg-primary-hims   { background: var(--hims-primary) !important; }
 .border-hims       { border-color: var(--hims-border) !important; }
+.print-only        { display: none; }
+
+/* ═══════════════ PRINT LAYOUT ═══════════════ */
+@media print {
+    @page {
+        margin: 14mm 12mm;
+    }
+
+    html, body {
+        background: #ffffff !important;
+        color: #111827 !important;
+        font-size: 11px !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    /* Hide application shell chrome, navigation, floating banners, and controls */
+    .hims-sidebar,
+    .hims-sidebar-backdrop,
+    .hims-topbar,
+    #ai-rail,
+    #ai-rail-resizer,
+    #himsGdprBanner,
+    .hims-modal-backdrop,
+    .hims-alert,
+    .no-print,
+    .btn-hims,
+    button[onclick*="print"],
+    .hims-record-lock-overlay {
+        display: none !important;
+    }
+
+    /* Expand main workspace to full page width */
+    .hims-main,
+    body.ai-rail-docked .hims-main {
+        margin: 0 !important;
+        padding: 0 !important;
+        max-width: 100% !important;
+        width: 100% !important;
+    }
+
+    .animate-in {
+        animation: none !important;
+        opacity: 1 !important;
+        transform: none !important;
+    }
+
+    .print-only {
+        display: block !important;
+    }
+
+    .print-report-header {
+        border-bottom: 2px solid #0f172a;
+        padding-bottom: 10px;
+        margin-bottom: 14px;
+    }
+
+    .print-report-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 16px;
+    }
+
+    .print-org-label {
+        font-size: 9.5px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: #0f766e;
+        margin-bottom: 2px;
+    }
+
+    .print-report-title {
+        font-size: 18px;
+        font-weight: 800;
+        color: #0f172a;
+        margin: 0;
+        line-height: 1.2;
+    }
+
+    .print-report-subtitle {
+        font-size: 11px;
+        color: #475569;
+        margin: 3px 0 0;
+    }
+
+    .print-report-meta {
+        text-align: right;
+        font-size: 10px;
+        color: #475569;
+        line-height: 1.5;
+        white-space: nowrap;
+    }
+
+    .print-report-filters {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 8px;
+        padding-top: 6px;
+        border-top: 1px solid #e2e8f0;
+        font-size: 10px;
+        color: #334155;
+    }
+
+    .print-grid-4 {
+        display: grid !important;
+        grid-template-columns: repeat(4, 1fr) !important;
+        gap: 10px !important;
+        margin-bottom: 14px !important;
+    }
+
+    .print-grid-4 > [class*="col-"] {
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 0 !important;
+    }
+
+    .hims-card {
+        box-shadow: none !important;
+        border: 1px solid #d1d5db !important;
+        border-radius: 6px !important;
+        break-inside: avoid;
+        margin-bottom: 12px !important;
+    }
+
+    .hims-card.print-allow-break {
+        break-inside: auto !important;
+    }
+
+    .hims-card .card-header {
+        padding: 10px 14px !important;
+        background: #f8fafc !important;
+        border-bottom: 1px solid #e2e8f0 !important;
+    }
+
+    .stat-card {
+        box-shadow: none !important;
+        border: 1px solid #cbd5e1 !important;
+        border-radius: 6px !important;
+        padding: 10px 12px !important;
+        break-inside: avoid;
+    }
+
+    .stat-card::after {
+        display: none !important;
+    }
+
+    .stat-card .stat-icon {
+        width: 28px !important;
+        height: 28px !important;
+        font-size: 14px !important;
+        margin-bottom: 6px !important;
+    }
+
+    .stat-card .stat-value {
+        font-size: 18px !important;
+    }
+
+    .stat-card .stat-label {
+        font-size: 11px !important;
+    }
+
+    .stat-card .stat-change {
+        font-size: 10px !important;
+        margin-top: 4px !important;
+    }
+
+    canvas {
+        max-width: 100% !important;
+    }
+
+    .table-responsive {
+        overflow: visible !important;
+    }
+
+    .hims-table {
+        width: 100% !important;
+        font-size: 10px !important;
+        border-collapse: collapse !important;
+    }
+
+    .hims-table thead {
+        display: table-header-group;
+    }
+
+    .hims-table tr {
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+
+    .hims-table th,
+    .hims-table td {
+        padding: 6px 7px !important;
+        border-bottom: 1px solid #e5e7eb !important;
+    }
+
+    .hims-table a {
+        color: inherit !important;
+        text-decoration: none !important;
+    }
+
+    /* Show all appraisal report panes sequentially in print */
+    .appraisal-tab-pane.d-none {
+        display: block !important;
+        border-top: 1px solid #e2e8f0;
+        padding-top: 16px !important;
+    }
+}

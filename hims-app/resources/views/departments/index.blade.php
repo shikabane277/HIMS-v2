@@ -9,11 +9,7 @@
         <h2 style="font-size:20px;font-weight:700;margin:0">Department Directory</h2>
         <p style="color:#6b7280;font-size:13px;margin:4px 0 0">Overview of all hospital departments and their staffing.</p>
     </div>
-    @can('manage-employees')
-    <button type="button" class="btn-hims btn-hims-primary" data-modal-open="addDeptModal">
-        <i class="bi bi-plus-circle"></i> Add Department
-    </button>
-    @endcan
+    <span class="hims-badge blue"><i class="bi bi-arrow-repeat"></i> Provided by Core HR</span>
 </div>
 
 <div class="row g-3 mb-4">
@@ -131,7 +127,7 @@
             <div class="card-body" style="text-align:center;padding:60px;color:#9ca3af">
                 <div style="font-size:48px;margin-bottom:12px;color:#9ca3af"><i class="bi bi-building"></i></div>
                 <div style="font-size:16px;font-weight:600;color:var(--hims-text-dark);margin-bottom:6px">No departments configured</div>
-                <div style="font-size:13px">Run the database seeder to populate departments.</div>
+                <div style="font-size:13px">Departments are provisioned from the Core HR module.</div>
             </div>
         </div>
     </div>
@@ -140,54 +136,6 @@
 
 @can('manage-employees')
 @push('modals')
-{{-- Add Dept Modal --}}
-<div class="hims-modal-backdrop" id="addDeptModal">
-    <div class="hims-modal" style="max-width:480px">
-        <div class="hims-modal-header">
-            <h5><i class="bi bi-building-add"></i> Add Department</h5>
-            <button type="button" class="hims-modal-close" data-modal-dismiss>&times;</button>
-        </div>
-        <form method="POST" action="{{ route('departments.store') }}">
-            @csrf
-            <div class="hims-modal-body">
-                <div class="mb-3">
-                    <label class="hims-label">Department Name *</label>
-                    <input type="text" name="name" class="hims-input" required placeholder="e.g. Cardiology">
-                </div>
-                <div class="mb-3">
-                    <label class="hims-label">Department Code</label>
-                    <input type="text" name="department_code" class="hims-input" placeholder="e.g. CAR" maxlength="20">
-                </div>
-                <div class="mb-3">
-                    <label class="hims-label">Type</label>
-                    <select name="is_clinical" class="hims-input hims-select">
-                        <option value="1">Clinical</option>
-                        <option value="0">Administrative</option>
-                    </select>
-                </div>
-                <div class="mb-3">
-                    <label class="hims-label">Department Head</label>
-                    <select name="head_employee_id" class="hims-input hims-select">
-                        <option value="">-- No Head Assigned --</option>
-                        @foreach($employees ?? [] as $emp)
-                            <option value="{{ $emp->employee_id }}">{{ $emp->first_name }} {{ $emp->last_name }} ({{ $emp->employee_code }})</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="mb-3">
-                    <label class="d-flex align-items-center gap-2" style="cursor:pointer;font-size:13px;font-weight:600">
-                        <input type="checkbox" name="is_active" value="1" checked> Active Department
-                    </label>
-                </div>
-            </div>
-            <div class="hims-modal-footer">
-                <button type="button" class="btn-hims btn-hims-outline" data-modal-dismiss>Cancel</button>
-                <button type="submit" class="btn-hims btn-hims-primary"><i class="bi bi-check-circle"></i> Save</button>
-            </div>
-        </form>
-    </div>
-</div>
-
 {{-- Edit Dept Modal --}}
 <div class="hims-modal-backdrop" id="editDeptModal">
     <div class="hims-modal" style="max-width:480px">

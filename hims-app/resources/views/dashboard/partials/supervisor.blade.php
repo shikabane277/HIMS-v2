@@ -29,38 +29,38 @@
 
 <div class="row g-3 mb-4">
     <div class="col-sm-6 col-xl-3">
-        <div class="stat-card animate-in">
+        <a href="{{ route('employees.index') }}" class="stat-card animate-in">
             <div class="stat-icon"><i class="bi bi-people"></i></div>
             <div class="stat-value">{{ $stats['team_size'] ?? 0 }}</div>
             <div class="stat-label">Team Members</div>
-        </div>
+        </a>
     </div>
     <div class="col-sm-6 col-xl-3">
-        <div class="stat-card animate-in" style="animation-delay:.06s">
+        <a href="{{ route('performance.reviews.index') }}" class="stat-card animate-in" style="animation-delay:.06s">
             <div class="stat-icon"><i class="bi bi-clipboard-data"></i></div>
             <div class="stat-value">{{ $stats['pending_reviews'] ?? 0 }}</div>
             <div class="stat-label">Reviews In Progress</div>
-        </div>
+        </a>
     </div>
     <div class="col-sm-6 col-xl-3">
-        <div class="stat-card animate-in" style="animation-delay:.12s">
+        <a href="{{ route('competency.gap.index') }}" class="stat-card animate-in" style="animation-delay:.12s">
             <div class="stat-icon"><i class="bi bi-bullseye"></i></div>
             <div class="stat-value">{{ $stats['critical_gaps'] ?? 0 }}</div>
             <div class="stat-label">Critical Skill Gaps</div>
-        </div>
+        </a>
     </div>
     <div class="col-sm-6 col-xl-3">
-        <div class="stat-card animate-in" style="animation-delay:.18s">
+        <a href="{{ route('performance.index') }}" class="stat-card animate-in" style="animation-delay:.18s">
             <div class="stat-icon"><i class="bi bi-star"></i></div>
             <div class="stat-value">{{ $stats['avg_team_score'] ? number_format($stats['avg_team_score'],2) : '—' }}</div>
             <div class="stat-label">Avg Team Score</div>
             <div class="stat-change up"><i class="bi bi-bar-chart"></i> Out of 5.00</div>
-        </div>
+        </a>
     </div>
 </div>
 
 <div class="row g-3 mb-4">
-    <div class="col-lg-8">
+    <div class="col-12">
         <div class="hims-card animate-in">
             <div class="card-header">
                 <h5><i class="bi bi-people-fill"></i> My Team</h5>
@@ -100,26 +100,6 @@
                         @endforelse
                     </tbody>
                 </table>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-lg-4">
-        <div class="hims-card animate-in" style="animation-delay:.06s">
-            <div class="card-header"><h5>🚀 Quick Actions</h5></div>
-            <div class="card-body d-flex flex-column gap-2">
-                @can('manage-performance')
-                <a href="{{ route('performance.reviews.create') }}" class="btn-hims btn-hims-primary" style="justify-content:center"><i class="bi bi-clipboard-check"></i> Start a Review</a>
-                @endcan
-                @can('manage-competency')
-                <a href="{{ route('competency.index', ['new' => 'assessment']) }}" class="btn-hims btn-hims-outline" style="justify-content:center"><i class="bi bi-bullseye"></i> Record Assessment</a>
-                @endcan
-                @can('run-gap-analysis')
-                <a href="{{ route('competency.gap.department') }}" class="btn-hims btn-hims-ghost" style="justify-content:center"><i class="bi bi-robot"></i> Department Gap Analysis</a>
-                @endcan
-                @can('manage-training')
-                <a href="{{ route('training.index') }}" class="btn-hims btn-hims-ghost" style="justify-content:center"><i class="bi bi-calendar-plus"></i> Schedule Training</a>
-                @endcan
             </div>
         </div>
     </div>

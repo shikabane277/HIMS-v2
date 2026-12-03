@@ -510,10 +510,12 @@ class NewCrudsAndRbacTest extends TestCase
             ->get(route('training.venues.index'))
             ->assertDontSee('data-modal-open="venueCreateModal"', false);
 
-        // Supervisor viewing departments.index does NOT see Add Department
-        $this->actingAs($this->supervisorUser)
+        // Departments page never shows Add Department (departments are provided by Core HR)
+        $this->actingAs($this->adminUser)
             ->get(route('departments.index'))
-            ->assertDontSee('data-modal-open="addDeptModal"', false);
+            ->assertOk()
+            ->assertDontSee('data-modal-open="addDeptModal"', false)
+            ->assertDontSee('Add Department');
     }
 
     public function test_ai_driven_terminology_on_gap_analysis_pages(): void
@@ -522,6 +524,58 @@ class NewCrudsAndRbacTest extends TestCase
             ->get(route('competency.gap.index'))
             ->assertOk()
             ->assertSee('AI-Driven Competency Gap Analysis');
+    }
+
+    public function test_review_cycles_filter_uses_effective_status_and_department_create_is_removed(): void
+    {
+        $this->assertArrayNotHasKey('department.create', \App\Services\Ai\AiActionRegistry::availableTo($this->adminUser));
+        $this->actingAs($this->adminUser)->post('/departments', ['name' => 'No Manual Dept'])->assertStatus(405);
+
+        $activeId = (string) Str::uuid();
+        $closedId = (string) Str::uuid();
+        DB::table('review_cycles')->insert([
+            [
+                'cycle_id' => $activeId,
+                'cycle_name' => 'Current Live Cycle',
+                'cycle_type' => 'annual',
+                'start_date' => now()->subMonth()->toDateString(),
+                'end_date' => now()->addMonth()->toDateString(),
+                'status' => 'active',
+                'created_by' => $this->adminUser->employee_id,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'cycle_id' => $closedId,
+                'cycle_name' => 'Past Ended Cycle',
+                'cycle_type' => 'quarterly',
+                'start_date' => now()->subMonths(6)->toDateString(),
+                'end_date' => now()->subMonths(3)->toDateString(),
+                'status' => 'active', // stored active, but end_date passed => effective_status is closed
+                'created_by' => $this->adminUser->employee_id,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        ]);
+
+        $all = $this->actingAs($this->adminUser)->get(route('performance.index'));
+        $all->assertOk()
+            ->assertSee('data-cycle-status="active"', false)
+            ->assertSee('data-cycle-status="closed"', false)
+            ->assertSee('Current Live Cycle')
+            ->assertSee('Past Ended Cycle');
+
+        $this->actingAs($this->adminUser)
+            ->get(route('performance.index', ['status' => 'closed']))
+            ->assertOk()
+            ->assertSee('Past Ended Cycle')
+            ->assertDontSee('Current Live Cycle');
+
+        $this->actingAs($this->adminUser)
+            ->get(route('performance.index', ['status' => 'active']))
+            ->assertOk()
+            ->assertSee('Current Live Cycle')
+            ->assertDontSee('Past Ended Cycle');
     }
 
     // --- Helpers ---

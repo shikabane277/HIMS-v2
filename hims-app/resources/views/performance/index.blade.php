@@ -71,9 +71,10 @@
         <div class="d-flex gap-2">
             <select class="hims-input hims-select" style="width:140px;padding:6px 12px;font-size:13px" id="cycleFilter">
                 <option value="">All Status</option>
-                <option value="active">Active</option>
-                <option value="planned">Planned</option>
-                <option value="closed">Closed</option>
+                <option value="active" {{ request('status') === 'active' ? 'selected' : '' }}>Active</option>
+                <option value="planned" {{ request('status') === 'planned' ? 'selected' : '' }}>Planned</option>
+                <option value="closed" {{ request('status') === 'closed' ? 'selected' : '' }}>Closed</option>
+                <option value="archived" {{ request('status') === 'archived' ? 'selected' : '' }}>Archived</option>
             </select>
         </div>
     </div>
@@ -84,12 +85,12 @@
             </thead>
             <tbody>
                 @forelse($cycles ?? [] as $cycle)
-                <tr>
+                @php($cycleStatus = $cycle->effective_status ?? \App\Support\CycleStatus::of($cycle->status, $cycle->end_date))
+                <tr data-cycle-status="{{ $cycleStatus }}">
                     <td data-label="Cycle Name"><strong>{{ $cycle->cycle_name }}</strong></td>
                     <td data-label="Type"><span class="hims-badge blue">{{ ucfirst(str_replace('_',' ',$cycle->cycle_type)) }}</span></td>
                     <td data-label="Period" style="font-size:12px;color:#6b7280">{{ \Carbon\Carbon::parse($cycle->start_date)->format('M d, Y') }} – {{ \Carbon\Carbon::parse($cycle->end_date)->format('M d, Y') }}</td>
                     <td data-label="Status">
-                        @php($cycleStatus = $cycle->effective_status ?? \App\Support\CycleStatus::of($cycle->status, $cycle->end_date))
                         <span class="hims-badge {{ \App\Support\CycleStatus::badgeClass($cycleStatus) }}">
                             <span class="status-dot {{ \App\Support\CycleStatus::isLive($cycleStatus) ? 'active' : 'inactive' }}"></span>
                             {{ \App\Support\CycleStatus::label($cycleStatus) }}
@@ -113,6 +114,7 @@
                 @empty
                 <tr><td colspan="6" class="text-center" style="color:#9ca3af;padding:40px">No review cycles yet.@can('manage-review-cycles') <button type="button" class="hims-link-button text-primary-hims" data-modal-open="cycleCreateModal">Create your first cycle</button>.@endcan</td></tr>
                 @endforelse
+                <tr id="cycleFilterEmptyRow" style="display:none"><td colspan="6" class="text-center" style="color:#9ca3af;padding:32px">No review cycles match the selected status.</td></tr>
             </tbody>
         </table>
     </div>
@@ -200,24 +202,28 @@
     const filter = document.getElementById('cycleFilter');
     if (!filter) return;
 
-    filter.addEventListener('change', function () {
-        const val = this.value.toLowerCase();
-        const rows = document.querySelectorAll('#cycleFilter')
-            ?.[0]?.closest('.hims-card')
-            ?.querySelectorAll('tbody tr') ?? [];
-
-        // Walk from the parent card's table
+    function applyCycleFilter() {
+        const val = filter.value.toLowerCase();
         const card = filter.closest('.hims-card');
         if (!card) return;
-        const trs = card.querySelectorAll('tbody tr');
+        const rows = card.querySelectorAll('tbody tr[data-cycle-status]');
+        const emptyRow = document.getElementById('cycleFilterEmptyRow');
 
-        trs.forEach(tr => {
-            if (!val) { tr.style.display = ''; return; }
-            const badge = tr.querySelector('.hims-badge');
-            const status = badge ? badge.textContent.trim().toLowerCase() : '';
-            tr.style.display = status === val ? '' : 'none';
+        let visible = 0;
+        rows.forEach(tr => {
+            const status = (tr.dataset.cycleStatus || '').toLowerCase();
+            const show = !val || status === val;
+            tr.style.display = show ? '' : 'none';
+            if (show) visible++;
         });
-    });
+
+        if (emptyRow) {
+            emptyRow.style.display = rows.length > 0 && visible === 0 ? '' : 'none';
+        }
+    }
+
+    filter.addEventListener('change', applyCycleFilter);
+    applyCycleFilter();
 })();
 
 // Performance Charts Initialization

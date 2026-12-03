@@ -5,8 +5,20 @@
 
 @section('content')
 
+@include('reports._print-header', [
+    'title' => 'Individual Appraisal Analytics Report',
+    'subtitle' => $review->first_name.' '.$review->last_name.' · '.($review->position_title ?: 'Clinical Staff').' ('.$review->department_name.')',
+    'reference' => 'HR-APR-'.substr($review->review_id, 0, 8),
+    'filters' => [
+        'Cycle' => $review->cycle_name,
+        'Reviewer' => $review->reviewer_name ?: 'Hospital Supervisor',
+        'Status' => ucfirst($review->status === 'finished' ? 'Submitted' : $review->status),
+        'Overall Score' => number_format((float) $review->overall_score, 2).' / 5.00',
+    ],
+])
+
 {{-- Top Header Bar matching Image 1 --}}
-<div class="mb-4">
+<div class="mb-4 no-print">
     <div style="background:#ffffff;border:1px solid #e5e7eb;border-radius:var(--hims-radius);padding:16px 24px;box-shadow:var(--hims-shadow)">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
             {{-- Employee Name and Status Badge --}}
@@ -162,7 +174,7 @@
     <div class="col-lg-9 col-md-8">
         <div class="hims-card" style="border:1px solid #e5e7eb">
             {{-- Tabs Navigation: Overview, KRAs, Reviewer Notes, Employee Response --}}
-            <div style="border-bottom:1px solid #e5e7eb;padding:0 24px;background:#fafafa">
+            <div class="no-print" style="border-bottom:1px solid #e5e7eb;padding:0 24px;background:#fafafa">
                 <nav class="d-flex gap-4" style="margin-bottom:-1px">
                     <button type="button" class="appraisal-tab-btn" onclick="switchAppraisalTab('overview')" id="tabBtn-overview" style="background:none;border:none;padding:16px 4px;font-size:14px;font-weight:600;color:#6b7280;cursor:pointer;border-bottom:3px solid transparent;transition:all 0.2s">
                         Overview

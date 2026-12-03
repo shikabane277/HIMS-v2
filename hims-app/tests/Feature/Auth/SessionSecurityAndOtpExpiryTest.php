@@ -180,4 +180,98 @@ class SessionSecurityAndOtpExpiryTest extends TestCase
         $challengePage->assertDontSee('Your verification code is:');
         $challengePage->assertDontSee('dev_code_notice');
     }
+
+    public function test_2fa_challenge_displays_live_expiration_countdown_timer(): void
+    {
+        Mail::fake();
+        $user = User::factory()->create();
+
+        $this->post('/login', [
+            'email' => $user->email,
+            'password' => 'password',
+        ])->assertRedirect(route('two-factor.show'));
+
+        $challengePage = $this->get(route('two-factor.show'));
+        $challengePage->assertOk();
+        $challengePage->assertSee('id="otp-countdown"', false);
+        $challengePage->assertSee('Code expires in');
+
+        // Force expiration and verify expired state renders
+        $user->forceFill(['two_factor_expires_at' => now()->subMinute()])->save();
+        $expiredPage = $this->get(route('two-factor.show'));
+        $expiredPage->assertOk();
+        $expiredPage->assertSee('This verification code has expired.');
+    }
+
+    public function test_dashboard_does_not_render_quick_actions_card(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $supervisor = User::factory()->create(['role' => 'supervisor']);
+
+        $this->actingAs($admin)->get(route('dashboard'))
+            ->assertOk()
+            ->assertDontSee('Quick Actions');
+
+        $this->actingAs($supervisor)->get(route('dashboard'))
+            ->assertOk()
+            ->assertDontSee('Quick Actions');
+    }
+
+    public function test_dashboard_stat_cards_are_clickable_and_authorized_for_all_roles(): void
+    {
+        $roles = [
+            'admin' => [route('employees.index'), route('performance.reviews.index'), route('competency.credentials.index'), route('competency.gap.index'), route('learning.index'), route('training.index'), route('learning.assignments.index'), route('users.index')],
+            'hr_manager' => [route('employees.index'), route('performance.reviews.index'), route('competency.credentials.index'), route('competency.gap.index'), route('learning.index'), route('training.index'), route('learning.assignments.index'), route('competency.index')],
+            'training_officer' => [route('training.index'), route('learning.assignments.index'), route('learning.cpd.index', ['filter' => 'pending']), route('competency.credentials.index'), route('learning.index')],
+            'supervisor' => [route('employees.index'), route('performance.reviews.index'), route('competency.gap.index'), route('performance.index')],
+            'staff' => [route('performance.reviews.index'), route('competency.index'), route('learning.index'), route('learning.cpd.index')],
+            'trainee' => [route('profile.edit'), route('competency.index'), route('learning.index'), route('learning.cpd.index')],
+        ];
+
+        $deptId = (string) \Illuminate\Support\Str::uuid();
+        \Illuminate\Support\Facades\DB::table('departments')->insert([
+            'department_id' => $deptId,
+            'name' => 'Nursing',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $roleId = (string) \Illuminate\Support\Str::uuid();
+        \Illuminate\Support\Facades\DB::table('roles')->insert([
+            'role_id' => $roleId,
+            'role_name' => 'Staff Nurse',
+            'role_slug' => 'staff-nurse-test',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        foreach ($roles as $role => $expectedUrls) {
+            $user = User::factory()->create(['role' => $role]);
+
+            // Ensure staff/trainee/supervisor have an employee profile if needed for their dashboard cards
+            if (in_array($role, ['staff', 'trainee', 'supervisor'], true)) {
+                $empId = (string) \Illuminate\Support\Str::uuid();
+                \Illuminate\Support\Facades\DB::table('employees')->insert([
+                    'employee_id' => $empId,
+                    'employee_code' => 'EMP-'.strtoupper(substr($empId, 0, 8)),
+                    'department_id' => $deptId,
+                    'role_id' => $roleId,
+                    'first_name' => 'Test',
+                    'last_name' => ucfirst($role),
+                    'email' => $user->email,
+                    'hire_date' => now()->subYear()->toDateString(),
+                    'employment_status' => 'active',
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+                $user->forceFill(['employee_id' => $empId])->save();
+            }
+
+            $dash = $this->actingAs($user)->get(route('dashboard'));
+            $dash->assertOk();
+            $dash->assertSee('class="stat-card animate-in"', false);
+            foreach ($expectedUrls as $url) {
+                $dash->assertSee('href="'.e($url).'"', false);
+            }
+        }
+    }
 }

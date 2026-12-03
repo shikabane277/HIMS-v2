@@ -5,8 +5,19 @@
 
 @section('content')
 
+@include('reports._print-header', [
+    'title' => 'Appraisal Overview Report',
+    'subtitle' => 'Comprehensive overview of appraisal cycles, goal completions, self ratings, feedback distributions, and calibrated final evaluations.',
+    'filters' => array_filter([
+        'Cycle' => $cycleId && $cycleId !== 'all' ? (optional($cycles->firstWhere('cycle_id', $cycleId))->cycle_name ?? 'Selected Cycle') : 'All Cycles',
+        'Department' => $departmentId ? (optional($departments->firstWhere('department_id', $departmentId))->name ?? 'Selected Department') : 'All Departments',
+        'Designation' => $designation ?: null,
+        'Search' => $search ?: null,
+    ]),
+])
+
 {{-- Top Header Section matching Image 2 --}}
-<div class="mb-4">
+<div class="mb-4 no-print">
     <div style="background: linear-gradient(135deg, rgba(22,163,74,0.06) 0%, rgba(14,165,233,0.06) 100%); border: 1px solid var(--hims-border); border-radius: var(--hims-radius); padding: 24px 28px; margin-bottom: 20px;">
         <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
             <div>
@@ -32,7 +43,7 @@
 </div>
 
 {{-- KPI Summary Stats row --}}
-<div class="row g-3 mb-4">
+<div class="row g-3 mb-4 print-grid-4">
     <div class="col-sm-6 col-lg-3">
         <div class="stat-card">
             <div class="stat-icon" style="background:rgba(244,63,94,0.12);color:#f43f5e"><i class="bi bi-bullseye"></i></div>
@@ -76,7 +87,7 @@
 </div>
 
 {{-- Main Appraisal Overview Card (Matching Image 2) --}}
-<div class="hims-card mb-4">
+<div class="hims-card mb-4 print-allow-break">
     <div class="card-header" style="background:#ffffff;border-bottom:1px solid #e5e7eb;padding:18px 24px">
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 w-100">
             <div class="d-flex align-items-center gap-2">
@@ -85,7 +96,7 @@
                 </div>
                 <h4 style="font-size:18px;font-weight:800;color:var(--hims-text-dark);margin:0">Appraisal Overview</h4>
             </div>
-            <div class="d-flex align-items-center gap-2">
+            <div class="d-flex align-items-center gap-2 no-print">
                 <a href="{{ route('reports.index') }}" class="btn-hims btn-hims-ghost btn-sm" style="width:32px;height:32px;padding:0;justify-content:center;border:1px solid #e5e7eb;border-radius:8px" title="Refresh">
                     <i class="bi bi-arrow-clockwise"></i>
                 </a>
@@ -94,7 +105,7 @@
     </div>
 
     {{-- Filter Bar styled like Image 2's pill filter toolbar --}}
-    <div style="background:#fafafa;padding:14px 24px;border-bottom:1px solid #e5e7eb">
+    <div class="no-print" style="background:#fafafa;padding:14px 24px;border-bottom:1px solid #e5e7eb">
         <form method="GET" action="{{ route('reports.index') }}" class="row g-2 align-items-center">
             {{-- Appraisal Cycle --}}
             <div class="col-md-3 col-sm-6">
@@ -206,7 +217,7 @@
                         <th class="text-center">Goal Score</th>
                         <th class="text-center">Self Score</th>
                         <th class="text-center">Final Score</th>
-                        <th class="text-end">Action</th>
+                        <th class="text-end no-print">Action</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -273,7 +284,7 @@
                                 <span style="color:#9ca3af">—</span>
                             @endif
                         </td>
-                        <td class="text-end" data-label="Action">
+                        <td class="text-end no-print" data-label="Action">
                             <a href="{{ route('reports.appraisal.show', $rev->review_id) }}" class="btn-hims btn-hims-outline btn-sm" style="padding:4px 10px;font-size:12px">
                                 <i class="bi bi-graph-up"></i> Details <i class="bi bi-chevron-right" style="font-size:10px"></i>
                             </a>

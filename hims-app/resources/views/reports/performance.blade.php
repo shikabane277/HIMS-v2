@@ -4,7 +4,16 @@
 @section('breadcrumb', 'HIMS / Reports / Performance')
 @section('content')
 
-<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+@include('reports._print-header', [
+    'title' => 'Performance Evaluation Report',
+    'subtitle' => ($selectedCycle->cycle_name ?? 'All Cycles').($selectedCycle ? ' ('.\Carbon\Carbon::parse($selectedCycle->start_date)->format('M Y').' — '.\Carbon\Carbon::parse($selectedCycle->end_date)->format('M Y').')' : ''),
+    'filters' => [
+        'Average Score' => number_format($avgScore, 2).' / 5.00',
+        'Total Reviews' => $reviews->count(),
+    ],
+])
+
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2 no-print">
     <div>
         <h2 style="font-size:20px;font-weight:700;margin:0">Performance Evaluation Report</h2>
         <p style="color:#6b7280;font-size:13px;margin:4px 0 0">
@@ -67,7 +76,7 @@
 </div>
 
 {{-- Review Details Table --}}
-<div class="hims-card">
+<div class="hims-card print-allow-break">
     <div class="card-header" style="padding:16px 20px;display:flex;justify-content:space-between;align-items:center">
         <h5 style="margin:0;font-size:15px">Review Evaluation Details</h5>
         <span style="font-size:12px;color:#6b7280">{{ $reviews->count() }} Record(s)</span>

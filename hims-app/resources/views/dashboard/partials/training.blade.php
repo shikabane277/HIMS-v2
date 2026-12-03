@@ -1,28 +1,28 @@
 {{-- Training Officer view: the hospital's learning programme. No performance or succession data. --}}
 <div class="row g-3 mb-4">
     <div class="col-sm-6 col-xl-2">
-        <div class="stat-card animate-in"><div class="stat-icon"><i class="bi bi-calendar-event"></i></div>
-            <div class="stat-value">{{ $stats['sessions_upcoming'] }}</div><div class="stat-label">Sessions, next 30 days</div></div>
+        <a href="{{ route('training.index') }}" class="stat-card animate-in"><div class="stat-icon"><i class="bi bi-calendar-event"></i></div>
+            <div class="stat-value">{{ $stats['sessions_upcoming'] }}</div><div class="stat-label">Sessions, next 30 days</div></a>
     </div>
     <div class="col-sm-6 col-xl-2">
-        <div class="stat-card animate-in" style="animation-delay:.04s"><div class="stat-icon"><i class="bi bi-person-check"></i></div>
-            <div class="stat-value">{{ $stats['attendance_rate'] !== null ? $stats['attendance_rate'].'%' : '—' }}</div><div class="stat-label">Attendance, last 90 days</div></div>
+        <a href="{{ route('training.index') }}" class="stat-card animate-in" style="animation-delay:.04s"><div class="stat-icon"><i class="bi bi-person-check"></i></div>
+            <div class="stat-value">{{ $stats['attendance_rate'] !== null ? $stats['attendance_rate'].'%' : '—' }}</div><div class="stat-label">Attendance, last 90 days</div></a>
     </div>
     <div class="col-sm-6 col-xl-2">
-        <div class="stat-card animate-in" style="animation-delay:.08s"><div class="stat-icon"><i class="bi bi-exclamation-triangle"></i></div>
-            <div class="stat-value" style="{{ $stats['mandatory_overdue'] ? 'color:#dc2626' : '' }}">{{ $stats['mandatory_overdue'] }}</div><div class="stat-label">Mandatory training overdue</div></div>
+        <a href="{{ route('learning.assignments.index') }}" class="stat-card animate-in" style="animation-delay:.08s"><div class="stat-icon"><i class="bi bi-exclamation-triangle"></i></div>
+            <div class="stat-value" style="{{ $stats['mandatory_overdue'] ? 'color:#dc2626' : '' }}">{{ $stats['mandatory_overdue'] }}</div><div class="stat-label">Mandatory training overdue</div></a>
     </div>
     <div class="col-sm-6 col-xl-2">
-        <div class="stat-card animate-in" style="animation-delay:.12s"><div class="stat-icon"><i class="bi bi-hourglass-split"></i></div>
-            <div class="stat-value" style="{{ $stats['cpd_pending'] ? 'color:#d97706' : '' }}">{{ $stats['cpd_pending'] }}</div><div class="stat-label">CPD certificates to verify</div></div>
+        <a href="{{ route('learning.cpd.index', ['filter' => 'pending']) }}" class="stat-card animate-in" style="animation-delay:.12s"><div class="stat-icon"><i class="bi bi-hourglass-split"></i></div>
+            <div class="stat-value" style="{{ $stats['cpd_pending'] ? 'color:#d97706' : '' }}">{{ $stats['cpd_pending'] }}</div><div class="stat-label">CPD certificates to verify</div></a>
     </div>
     <div class="col-sm-6 col-xl-2">
-        <div class="stat-card animate-in" style="animation-delay:.16s"><div class="stat-icon"><i class="bi bi-patch-exclamation"></i></div>
-            <div class="stat-value">{{ $stats['expiring_60'] }}</div><div class="stat-label">Certifications expiring ≤ 60 days</div></div>
+        <a href="{{ route('competency.credentials.index') }}" class="stat-card animate-in" style="animation-delay:.16s"><div class="stat-icon"><i class="bi bi-patch-exclamation"></i></div>
+            <div class="stat-value">{{ $stats['expiring_60'] }}</div><div class="stat-label">Certifications expiring ≤ 60 days</div></a>
     </div>
     <div class="col-sm-6 col-xl-2">
-        <div class="stat-card animate-in" style="animation-delay:.2s"><div class="stat-icon"><i class="bi bi-journal-bookmark"></i></div>
-            <div class="stat-value">{{ $stats['active_courses'] }}</div><div class="stat-label">Active courses</div></div>
+        <a href="{{ route('learning.index') }}" class="stat-card animate-in" style="animation-delay:.2s"><div class="stat-icon"><i class="bi bi-journal-bookmark"></i></div>
+            <div class="stat-value">{{ $stats['active_courses'] }}</div><div class="stat-label">Active courses</div></a>
     </div>
 </div>
 

@@ -4,7 +4,18 @@
 @section('breadcrumb', 'HIMS / Reports / Compliance')
 
 @section('content')
-<div class="d-flex justify-content-between align-items-center mb-4" style="flex-wrap:wrap;gap:12px">
+@include('reports._print-header', [
+    'title' => 'Licensing & Credential Compliance Report (PB-19)',
+    'subtitle' => 'JCI SQE and Philippine PRC professional license validity, renewal tracking, and risk exposure.',
+    'filters' => [
+        'Total Credentials' => $credentials->count(),
+        'Valid' => $statusCounts['valid'],
+        'Expiring Soon' => $statusCounts['expiring_soon'],
+        'Critical / Expired' => ($statusCounts['critical'] + $statusCounts['expired']),
+    ],
+])
+
+<div class="d-flex justify-content-between align-items-center mb-4 no-print" style="flex-wrap:wrap;gap:12px">
     <div>
         <h2 style="font-size:20px;font-weight:700;margin:0">Licensing & Credential Compliance Report (PB-19)</h2>
         <p style="color:#6b7280;font-size:13px;margin:4px 0 0">
@@ -22,7 +33,7 @@
 </div>
 
 {{-- Metric Cards --}}
-<div class="row g-3 mb-4">
+<div class="row g-3 mb-4 print-grid-4">
     <div class="col-md-3 col-6">
         <div class="stat-card">
             <div class="stat-icon" style="background:#dcfce7;color:#16a34a"><i class="bi bi-check2-circle"></i></div>
@@ -92,7 +103,7 @@
 </div>
 
 {{-- Detailed Credential Table --}}
-<div class="hims-card">
+<div class="hims-card print-allow-break">
     <div class="card-header d-flex justify-content-between align-items-center">
         <h5><i class="bi bi-table"></i> Staff Credentials Ledger</h5>
         <span class="text-muted" style="font-size:13px">{{ $credentials->count() }} total records</span>

@@ -96,8 +96,7 @@ class PerformanceController extends Controller
 
         if ($statusFilter) {
             $cycles = $cycles->filter(function ($c) use ($statusFilter) {
-                return strtolower($c->effective_status) === strtolower($statusFilter)
-                    || strtolower($c->status) === strtolower($statusFilter);
+                return strtolower((string) $c->effective_status) === strtolower($statusFilter);
             });
         }
 

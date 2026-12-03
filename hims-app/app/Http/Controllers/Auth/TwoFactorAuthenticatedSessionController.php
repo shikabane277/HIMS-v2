@@ -33,8 +33,16 @@ class TwoFactorAuthenticatedSessionController extends Controller
             return redirect()->route('login');
         }
 
+        $expiresAt = $user->two_factor_expires_at
+            ? \Illuminate\Support\Carbon::parse($user->two_factor_expires_at)
+            : null;
+        $expiresInSeconds = $expiresAt
+            ? max(0, (int) now()->diffInSeconds($expiresAt, false))
+            : null;
+
         return view('auth.two-factor', [
             'maskedEmail' => TwoFactorService::maskEmail($user->email),
+            'expiresInSeconds' => $expiresInSeconds,
         ]);
     }
 

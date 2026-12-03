@@ -294,14 +294,22 @@ class FullSystemRoleAndCrudAuditTest extends TestCase
             'first_name' => 'Roberto Carlos',
         ]);
 
-        // 2. Department CRUD
-        $this->post(route('departments.store'), [
+        // 2. Department updates & safe delete (creation removed — provided by Core HR)
+        $this->post('/departments', [
+            'name' => 'Unauthorized Manual Dept',
+        ])->assertStatus(405);
+
+        $deptId = (string) Str::uuid();
+        DB::table('departments')->insert([
+            'department_id' => $deptId,
             'name' => 'Neurology Intensive Care',
             'department_code' => 'NICU-'.Str::random(3),
-            'is_clinical' => 1,
-        ])->assertRedirect();
+            'is_clinical' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
-        $dept = DB::table('departments')->where('name', 'Neurology Intensive Care')->first();
+        $dept = DB::table('departments')->where('department_id', $deptId)->first();
         $this->assertNotNull($dept);
 
         $this->put(route('departments.update', $dept->department_id), [
