@@ -100,7 +100,7 @@ Three supporting behaviours make modals usable in place of pages:
   the one the user was actually filling in, with their input intact.
 - `?new=<thing>` on the host URL opens a modal on load — cycle, assessment, credential, domain, course,
   pathway, CPD, assignment, rule, session, venue, post or badge; `?feedback=1` opens training feedback.
-  Dashboard quick actions and cross-page prompts link this way, so they stay one click.
+  Cross-page prompts and clickable dashboard stat cards link directly, so modules stay one click away.
 
 **Choosing several things is a checkbox list, never Ctrl-click.** Where a form needs multiple selections
 (course competency tagging, pathway target roles, or Required Training courses/sessions) it renders a `.hims-checklist` of checkboxes rather than a
@@ -1510,7 +1510,7 @@ Public self-registration and self-service password reset (`/forgot-password`) ar
 *   **GDPR & RA 10173 Data Privacy Controls** ✅ — explicit privacy consent banner (`POST /profile/gdpr-consent`), self-service JSON data export (`GET /profile/export-data`), self-service account erasure (`DELETE /profile`), HR/Admin separated employee PII anonymization (`POST /employees/{id}/anonymize`), and daily automated retention pruning (`php artisan hims:prune-expired-data`).
 *   **Input validation & SQL safety** ✅ — every write path calls `$request->validate([...])`; all queries use Query Builder parameter binding. `DB::raw` fragments (`CONCAT`, `DATE_FORMAT`, `FIELD`) contain no user-supplied interpolation.
 *   **Encryption at rest** ⚠️ — Laravel `Crypt::encryptString()` protects `employees.phone`, `employee_credentials.credential_number`, `system_integrations.api_key`, and `users.totp_secret`, with controller decryption on authorized reads and migrations encrypting existing rows. Other fields, including most performance and succession data, remain database plaintext.
-*   **Two-Factor Authentication (2FA / TOTP)** ✅ — mandatory 2FA via Email OTP (5-min expiry, SHA-256 hashed) and RFC 6238 TOTP MFA. OTP codes are never displayed on screen during SMTP delivery failures. TOTP secrets are encrypted at rest, require password verification on enrollment, and prevent replay attacks via `totp_consumed_counter`. Trusted-device 30-day bypasses have been removed.
+*   **Two-Factor Authentication (2FA / TOTP)** ✅ — mandatory 2FA via Email OTP (5-min expiry, SHA-256 hashed, live `#otp-countdown` expiration timer on `/two-factor-challenge`) and RFC 6238 TOTP MFA. OTP codes are never displayed on screen during SMTP delivery failures. TOTP secrets are encrypted at rest, require password verification on enrollment, and prevent replay attacks via `totp_consumed_counter`. Trusted-device 30-day bypasses have been removed.
 *   **Audit trail** ✅ — two layers: rich `AuditTrail::record()` entries with before/after state on sensitive workflows (AI writes, Record Access, GDPR actions, training assignments, renewals, completions, employee/user administration, competency and credential verification, reviews, succession, recognition and awards), plus `AuditRequests` baseline rows for every successful write (`http_<verb>`) and every sensitive record open (`view`). Rows form a SHA-256 hash chain (`chain_seq`, `chain_hash`) checked by `php artisan hims:audit-verify`. Audit rows are retained indefinitely unless pruning is requested explicitly (minimum 6 years).
 
 ### 7.3 Compliance Control Summary
@@ -1555,9 +1555,10 @@ Public self-registration and self-service password reset (`/forgot-password`) ar
 
 ## 9. Dashboard Layout
 
-The dashboard renders one of three partials depending on the signed-in user's role —
-`dashboard/partials/organisation` (admin and `hr_manager`), `supervisor`, and `staff`. The organisation view is
-laid out as follows.
+The dashboard renders one of four partials depending on the signed-in user's role —
+`dashboard/partials/organisation` (`admin` and `hr_manager`), `supervisor`, `training` (`training_officer`), and
+`staff` (`staff` and `trainee`). Every KPI `.stat-card` across all role dashboards is a clickable `<a>` card that
+navigates directly to the matching authorized module. The organisation view is laid out as follows.
 
 ```
 +------------------------------------------------------------------------------------------------------+
@@ -1567,15 +1568,15 @@ laid out as follows.
 |           Training · Recognition · Succession · Employees · Departments · Reports & Analytics ·       |
 |           Users & Access                                                                             |
 +------------------------------------------------------------------------------------------------------+
-|  STAT CARDS:                                                                                         |
+|  CLICKABLE STAT CARDS (a.stat-card):                                                                 |
 |  [ Active Employees ] [ Reviews In Progress ] [ Expiring Licenses ] [ Critical Skill Gaps ]          |
 |  [ Active Enrollments ] [ Upcoming Sessions ] [ Overdue Req. Training ] [ Login Accounts ]           |
 |                                                                       ^ or [ Never Assessed ]        |
 |                                                                                                      |
 |  +--------------------------------------------------+  +-------------------------------------------+ |
-|  |  Workforce by Department                          |  | 🚀 Quick Actions                          | |
-|  |  Largest Skill Gaps                               |  | ⚠️  Succession Risk                        | |
-|  |  Recent Performance Reviews                       |  | 🪪 Credential Alerts                      | |
+|  |  Workforce by Department                          |  | ⚠️  Succession Risk                        | |
+|  |  Largest Skill Gaps                               |  | 🪪 Credential Alerts                      | |
+|  |  Recent Performance Reviews (full-width row)      |  | 🌟 Recent Recognitions                    | |
 |  +--------------------------------------------------+  +-------------------------------------------+ |
 +------------------------------------------------------------------------------------------------------+
 ```
@@ -1696,8 +1697,7 @@ page, gated on the `manage-review-cycles` Gate: `performance/cycles/_create-moda
 `performance.cycles.store`, `_edit-modal.blade.php` PUTs to `performance.cycles.update`. Both updates redirect
 back to `performance.index`, because the modal is opened from whichever page the user was already on. The edit
 form is included **once per page** and re-pointed at whichever row was clicked, so a table of twenty cycles
-still ships one `<form>`. `/performance?new=cycle` opens the create modal on load, which is how the dashboard
-quick action and the "create one first" prompt on the new-review page reach it.
+still ships one `<form>`. `/performance?new=cycle` opens the create modal on load, which is how the "create one first" prompt on the new-review page reaches it. The `#cycleFilter` status dropdown on `/performance` filters rows by `data-cycle-status` (`effective_status`: `active`, `planned`, `closed`, `archived`), and `PerformanceController::index()` matches `?status=` against `effective_status` so expired cycles are filtered as `closed`.
 
 Choosing a cycle type pre-fills the date range — quarterly to the current quarter, semi-annual to the current
 half, annual to the calendar year, probationary to the next six months — in both modals. The dates stay
@@ -2025,17 +2025,18 @@ the linked employee id. An unlinked account may read the wall but cannot post, r
 | POST | `/employees/sync-hr` · `/employees/integrations` | `employees.sync-hr` · `.integrations.*` | `admin,hr_manager` *(HR1 & HR2 external API sync & config)* |
 | GET | `/employees/{id}/progression` | `employees.progression` | all authenticated — **scoped in the controller** |
 | GET | `/my-progression` | `employees.progression.mine` | all authenticated |
-| GET | `/reports` · `/reports/export/{type}` | `reports.index` · `.export` | `admin,hr_manager` *(CSV exports & analytical reports)* |
-| POST | `/reports/generate` · `/reports/custom` | `reports.generate` · `.custom` | `admin,hr_manager` |
+| GET | `/reports` · `/reports/appraisals/{id}` | `reports.index` · `.appraisal.show` | `admin,hr_manager,supervisor` *(analytics & dedicated print layout)* |
+| GET | `/reports/performance` · `/reports/performance/export` | `reports.performance` · `.performance.export` | `admin,hr_manager,supervisor` *(performance report & CSV export)* |
+| GET | `/reports/compliance` · `/reports/compliance/export` | `reports.compliance` · `.compliance.export` | `admin,hr_manager,supervisor` *(compliance report & CSV export)* |
 | GET | `/search?q={keyword}` | `search` | all authenticated — **permission-scoped JSON** |
 | POST | `/notifications/read-all` | `notifications.read-all` | all authenticated — **returns JSON** |
 | POST | `/notifications/{notification}/read` | `notifications.read` | all authenticated — **returns JSON** |
-| GET | `/departments` · POST `/departments` | `departments.index` · `.store` | `admin,hr_manager` |
+| GET | `/departments` · PUT `/departments/{id}` · DELETE `/departments/{id}` | `departments.index` · `.update` · `.destroy` | `admin,hr_manager` *(manual add removed; provided by Core HR)* |
 | — | `/users` resource (no `show`) + lock/unlock/security | `users.*` | `admin` only |
-| GET | `/audit` · `/audit/export` · `/audit/{id}` | `audit.index` · `.export` · `.show` | `admin` only |
-| POST | `/record-access/unlock` · `/record-access/lock` | `record-access.unlock` · `.lock` | all authenticated *(5-min Record Access session unlock / manual lock)* |
+| GET | `/audit/history` · `/audit/export` | `audit.history` · `.export` | `admin,hr_manager` |
+| GET | `/record-access/prompt` · POST `/verify` · `/unlock` · `/lock` | `record-access.*` | all authenticated *(Record Access until Lock or session end)* |
 | GET | `/profile` · PATCH `/profile` · DELETE `/profile` | `profile.edit` · `.update` · `.destroy` | all authenticated |
-| GET | `/profile/export-data` | `profile.export-data` | all authenticated *(GDPR Art. 15 & 20 JSON personal data download)* |
+| GET | `/profile/export-data` · `/profile/export-csv` | `profile.export-data` · `.export-csv` | all authenticated *(GDPR Art. 15 & 20 JSON & CSV personal data downloads)* |
 | POST | `/profile/gdpr-consent` | `profile.gdpr-consent` | all authenticated *(GDPR Art. 7 & 13 consent acknowledgement)* |
 | POST | `/profile/totp/enable` · `/confirm` · DELETE `/disable` | `profile.totp.*` | all authenticated *(RFC 6238 TOTP MFA enrollment)* |
 | POST | `/ai/query` | `ai.query` | all authenticated — **returns JSON** |
@@ -2054,7 +2055,7 @@ Notes:
 *   **The two progression routes sit deliberately outside the `role:admin,hr_manager,supervisor` employees group.** A member of staff has no directory access at all, yet must still be able to see their own development record — so the route is open to every authenticated user and `EmployeeController::progression()` calls `authorizeEmployeeAccess()`, which is the actual barrier: staff are held to their own row, a supervisor to **their own direct reports** (`employees.supervisor_id`, not the department — sharing a ward with somebody is not authority over them), admin/HR see everyone. `employees.progression` carries the same UUID constraint as `employees.show`. `/my-progression` is a convenience redirect so the sidebar can link "My Development" without knowing the id; it flashes an error and returns to the dashboard when the account has no `employee_id`.
 *   **The bell has no index route.** Its recent read/unread feed is injected into every page by a view composer. `notifications.read` marks one row and `notifications.read-all` marks every unread row belonging to the caller; both service methods filter on the authenticated account's linked `employee_id`, so one employee cannot dismiss another's alerts. Read rows stay in the recent feed instead of disappearing.
 *   **Global Search is an allow-list, not a database-wide `LIKE`.** `GlobalSearchController` searches only named sources and columns, applies the owning module's record scope first, returns at most fifty JSON results, and supplies a real route/anchor for each result. Staff are limited to their own employee records, supervisors to themselves/direct reports where that module allows it, private recognition to participants/moderators, confidential succession terms to HR/Admin, user accounts to Admin, and AI sessions to their owner.
-*   **Departments have no controller** — `departments.index` and `.store` are inline closures in `routes/web.php`. `web.php` imports a `DepartmentController` class that does not exist; the unused import is harmless but misleading.
+*   **Departments have no controller** — `departments.index`, `.update`, and `.destroy` are inline closures in `routes/web.php` (manual department creation via `.store` was removed because departments are provided by Core HR).
 *   **Chat is organised into sessions.** `ai_chat_sessions` holds one row per conversation (`id`, `user_id`, `title`, `pending_action`, `pending_action_at`, timestamps); `ai_chat_messages` points at its session through a `session_id` column and orders turns by a `seq` counter. `AiController` persists both halves of every exchange, scoped per user. The shell loads the session list whenever the visible history pane opens and resumes the latest or explicitly requested owned session. `pending_action` stores the planner output for a destructive action awaiting confirmation; it is cleared on read (confirm, cancel, or expiry) and expires at five minutes.
 *   **Conversation memory is session-scoped.** `query()` reads the current session's earlier turns *before* inserting the new question and passes them to `AiProvider::ask($prompt, $history, $scope)`, so follow-up questions carry context. A new session starts empty — memory never crosses conversations. `AbstractAiProvider::sanitiseHistory()` normalises the transcript before it is sent: replies HIMS wrote itself (`⚠️` provider failures, `🔒` access refusals) are dropped along with the question each stood in for, roles are forced to alternate `user → ai`, a trailing unanswered question is removed, and the result is capped by turn count and total characters.
 *   **Ownership has no database constraint.** `ai_chat_messages.session_id` deliberately carries no foreign key (see migration `..._000120` for the SQLite-rebuild reason), so `AiController::ownedSession()` is the only barrier between a user and another user's conversation — every session read and write is scoped by `auth()->id()` and 404s otherwise. Deleting a session deletes its messages explicitly; there is no `ON DELETE CASCADE` to rely on.
@@ -2084,7 +2085,7 @@ Notes:
 | Training — sessions, venues, registration, attendance check-in, feedback | ✅ Complete |
 | Succession module — confidential positions/candidates, 9-box, quarterly reviews, direct-report milestone scope, alerts, qualification-based promotion | ✅ Complete |
 | Recognition module — named public/private posts, audience-limited interaction, moderation, public leaderboard, awards with verifiable certificates and badges | ✅ Complete |
-| Reports & Analytics (`/reports`) — executive HR analytics, custom report builder, and CSV exports | ✅ Complete |
+| Reports & Analytics (`/reports`) — executive HR analytics, dedicated `@media print` layout, and performance/compliance CSV exports | ✅ Complete |
 | Employees / Departments / Users / Audit Trail administration | ✅ Complete |
 | AI assistant + provider-agnostic AI layer (4 providers, strict zero employee personal data policy) | ✅ Complete |
 | UI shell, permission-aware Global Search, design system | ✅ Complete |
@@ -2104,10 +2105,10 @@ Notes:
 *   **Clock**: `APP_TIMEZONE=Asia/Manila`. Three statuses — credential expiry, review freeze, cycle close — are decided by comparing today's date against a stored one, so the application timezone is part of the authorisation surface rather than a formatting preference. Under Laravel's stock UTC default an ended cycle stayed writable until 8am Philippine time.
 *   **Caching / Queue / Session**: `CACHE_STORE=database`, `QUEUE_CONNECTION=database`, `SESSION_DRIVER=database`. **Redis is not used** — its config is framework scaffolding only, no `predis` package, and the app makes no `Cache::` calls at all.
 *   **Authentication & Security**: Laravel Breeze v2.4, session-based, bcrypt (12 rounds), Mandatory 2FA (Email OTP + RFC 6238 TOTP MFA), 2-minute silent idle timeout (`EnforceSessionTimeout`), `EnsurePasswordIsChanged`, `SecurityHeaders`, and `RecordAccess` blur/unlock gate. Public registration and self-service password reset disabled; admin-provisioned accounts.
-*   **Authorisation**: 20 Laravel Gates + `EnsureUserHasRole` middleware over `users.role` (`admin`/`hr_manager`/`supervisor`/`staff`). No Policies.
+*   **Authorisation**: 24 Laravel Gates + `EnsureUserHasRole` middleware over `users.role` (`admin`/`hr_manager`/`training_officer`/`supervisor`/`staff`/`trainee`). No Policies.
 *   **AI Integration**: provider-agnostic `App\Contracts\AiProvider` resolved by `AiManager` — Gemini (default), OpenAI, Anthropic, or any OpenAI-compatible host, selected by `AI_PROVIDER`. Raw `Http::` calls via Guzzle; no vendor SDKs. Employee personal data is strictly off-limits (`AiAccessPolicy::TOPICS['employees']['roles'] = []`).
 *   **Build tooling**: Vite 8 + `laravel-vite-plugin` 3.1, Tailwind (v3 core + v4 Vite plugin), Alpine.js 3 — present but largely bypassed by the domain UI. Pint for formatting, PHPUnit 12 and Playwright for testing, Pail for log tailing.
-*   **Not present**: Redis, comprehensive full-database encryption, a tamper-proof (hash-chained) audit trail, and any client REST API (no Sanctum/Passport). Laravel `Crypt` protects employee phone, credential numbers, API integration keys, and TOTP secrets. Audit logging covers sensitive workflows, Record Access unlock/lock events, GDPR exports/erasure, and administrative writes.
+*   **Not present**: Redis, comprehensive full-database encryption, and any client REST API (no Sanctum/Passport). Laravel `Crypt` protects employee phone, credential numbers, API integration keys, and TOTP secrets. Audit logging uses a SHA-256 hash chain (`App\Support\AuditTrail`, verifiable via `php artisan hims:audit-verify`) covering baseline writes, sensitive record views, Record Access unlock/lock events, GDPR exports/erasure, and administrative writes.
 
 ---
 
@@ -2128,7 +2129,4 @@ Notes:
 | **Settings & Integrations** | `system_settings`, `system_integrations` | `system_settings` stores `record_access_password_hash` (bcrypt hash of the Record Access Password), `gdpr_consent_user_{id}` timestamps, and safe-default AI privacy keys (`ai_include_comments` = `'0'`, `ai_redact_names` = `'1'`). `system_integrations` stores HR1/HR2 API endpoints and `Crypt`-encrypted API keys. |
 | **Laravel & Auth infrastructure** | `users`, `user_trusted_devices`, `sessions`, `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `password_reset_tokens` | Framework & auth tables. `users` is the real auth table, extended with `role`, nullable `employee_id` FK, `is_active`, `must_change_password`, `failed_login_attempts` / `locked_until`, Email OTP columns, and RFC 6238 TOTP columns (`totp_secret`, `totp_enabled`, `totp_confirmed_at`, `totp_consumed_counter`). |
 
-**Current live baseline: 55 tables + 1 view, with 44 applied migration rows**, configured for MySQL 8. The
-legacy placeholder tables and `peer_reviews` named earlier in project history have been dropped. The newest
-migration is `2026_10_17_000001_harden_security_and_totp_settings`, which hardened TOTP replay tracking
-(`totp_consumed_counter`), encrypted existing TOTP secrets at rest, and enforced safe AI comment/redaction defaults.
+**Current live baseline: 44 migration files** (adding `audit_trails` hash-chain columns, `award_types`, `employee_awards`, succession promotion requirements, and `users.access_expires_at` in `2026_11_24_000001`–`2026_11_24_000004`), configured for MySQL 8. The legacy placeholder tables and `peer_reviews` named earlier in project history have been dropped.

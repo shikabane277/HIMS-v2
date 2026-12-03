@@ -135,7 +135,7 @@ To enforce strict employee data privacy under GDPR and RA 10173, `App\Services\A
 
 ## GDPR & RA 10173 Data Subject Rights
 
-- **Explicit Consent (Art. 7 & 13):** All authenticated users are presented with a persistent Privacy & GDPR Consent banner until acknowledged (`POST /profile/gdpr-consent`, stored in `system_settings` as `gdpr_consent_user_{id}` and logged in `audit_trails`).
-- **Right of Access & Data Portability (Art. 15 & 20):** Every authenticated user can download a complete, machine-readable JSON archive of their personal data (`GET /profile/export-data`), with their own encrypted `phone` and `credential_number` fields decrypted for the export.
+- **Explicit Consent (Art. 7 & 13):** All authenticated users are presented with a persistent Privacy & GDPR Consent banner until acknowledged via the **Acknowledge** button (`POST /profile/gdpr-consent`, stored in `system_settings` as `gdpr_consent_user_{id}` and logged in `audit_trails`).
+- **Right of Access & Data Portability (Art. 15 & 20):** Every authenticated user can download a complete, machine-readable JSON archive (`GET /profile/export-data`) or spreadsheet CSV export (`GET /profile/export-csv`) of their personal data, with their own encrypted `phone` and `credential_number` fields decrypted for the export.
 - **Right to Erasure (Art. 17):** Authenticated users can delete their own login account (`DELETE /profile`), and HR/Admin can anonymize PII for separated (`resigned` / `terminated`) employees (`POST /employees/{id}/anonymize`).
 - **Storage Limitation (Art. 5(1)(e)):** `php artisan hims:prune-expired-data` runs daily to prune expired tokens, old read notifications, and stale AI chat history.

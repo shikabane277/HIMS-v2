@@ -11,6 +11,35 @@ Entries marked 📋 are specified but not implemented.
 
 ---
 
+## v2.26.0 - 2026-12-04
+
+Dashboard navigation, authentication UX, report printing, Core HR department alignment, and Review Cycles filtering updates.
+
+### Added
+
+*   **Clickable Dashboard KPI Cards across all roles (`dashboard/partials/*`, `public/css/hims.css`).** Every `.stat-card` on the Administrator, HR Manager, Training Officer, Supervisor, Staff, and Trainee dashboards is now an `<a>` card linking directly to its corresponding authorized module.
+*   **Live 2FA OTP Expiration Countdown Timer (`TwoFactorAuthenticatedSessionController`, `auth/two-factor.blade.php`).** Computes `expiresInSeconds` server-side from `users.two_factor_expires_at` and renders a live `MM:SS` countdown (`#otp-countdown`), turning amber at `<= 60` seconds and red with a Resend prompt when expired.
+*   **Dedicated Reports & Analytics Print Layout (`public/css/hims.css`, `reports/_print-header.blade.php`, `reports/*`).** `@media print` hides the sidebar, topbar, AI assistant rail, GDPR banner, filter bars, action buttons/columns, and overlays, resets `.hims-main` to full page width, prevents mid-row page breaks, repeats table headers, and prints a formal report header (`HIMS · Performance & Development (HR3)`).
+
+### Changed
+
+*   **GDPR & RA 10173 Bottom Banner (`partials/gdpr-privacy-banner.blade.php`).** Removed the extra white `Terms of Service` and `Privacy Rights` buttons so only the green **Acknowledge** (`#himsGdprAckBtn`) button remains alongside the inline Profile & Privacy link.
+*   **Dashboard Layout (`dashboard/partials/organisation.blade.php`, `dashboard/partials/supervisor.blade.php`).** Removed the redundant **Quick Actions** card and expanded **Recent Performance Reviews** / **My Team** to `col-12`.
+
+### Fixed
+
+*   **Review Cycles Status Filter (`performance/index.blade.php`, `PerformanceController::index()`).** `#cycleFilter` previously queried `.hims-badge` inside each row, matching the **Type** badge (`Annual`, `Quarterly`) instead of **Status**. Rows now carry `data-cycle-status="{{ $cycleStatus }}"` (including `archived` and empty-filter state), and `PerformanceController::index()` filters `?status=` strictly on `effective_status`.
+
+### Removed
+
+*   **Add Department Functionality (`routes/web.php`, `departments/index.blade.php`, `AiActionRegistry`).** Removed `POST /departments` (`departments.store`), the **Add Department** button, `#addDeptModal`, and the `department.create` AI action because departments are provisioned by Core HR (`departments.update` and `departments.destroy` for empty departments remain).
+
+### Docs
+
+*   Synchronized `README.md`, `HIMS_SYSTEM_DOCUMENTATION.md`, `HIMS_ARCHITECTURE_AND_SECURITY.md`, `HIMS_ACCESS_AND_VISIBILITY.md`, `HIMS_USER_GUIDE.md`, and `HIMS_PATCH_NOTES.md` 1:1 with the current implementation and test suite (**1,215 PHPUnit tests**: 1,194 passed, 21 SQLite-skipped).
+
+---
+
 ## v2.25.0 - 2026-11-24
 
 HR3 Performance & Development release for hospital rollout. It adds a public landing page and a 2-minute idle sign-out, account status shown everywhere, competency-gap arithmetic shown step by step, CPD hours that count only with evidence, a Recognition **Awards & Certificates** programme with verifiable digital certificates and badges, a qualification checklist before promoting a succession candidate, and two new account types (**Training Officer**, **Trainee**). It also hardens the audit trail (SHA-256 hash chain plus baseline request logging) and fixes several security and data-integrity issues. HR1/HR2 integration is unchanged apart from one credential-renewal rule (see *Changed*).

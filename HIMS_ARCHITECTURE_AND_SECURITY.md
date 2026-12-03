@@ -693,7 +693,8 @@ sequenceDiagram
 *   **Session-based Authentication**: Laravel Breeze v2.4 on the `users` table via the `web` guard
     (`Auth::attempt`). Passwords are bcrypt-hashed (`BCRYPT_ROUNDS=12`).
 *   **Mandatory Two-Factor Authentication (2FA)**: Every login transitions to `/two-factor-challenge`
-    (`TwoFactorAuthenticatedSessionController`). Users authenticate via **Email OTP** (6-digit code, 5-minute TTL,
+    (`TwoFactorAuthenticatedSessionController`). Users authenticate via **Email OTP** (6-character code, 5-minute TTL
+    with a live server-synced expiration countdown timer `#otp-countdown` on the challenge screen,
     SHA-256 hashed in `users.two_factor_code`) or **RFC 6238 TOTP Authenticator** (`TotpService`). TOTP secrets are
     encrypted at rest (`Crypt::encryptString`), require current-password confirmation on enrollment, and record the
     accepted time-step in `users.totp_consumed_counter` to block replay attacks within the ±1 tolerance window.
@@ -1270,9 +1271,9 @@ route sits behind `['auth', 'verified']`, with per-route `role:` gating.
 | Succession | `SuccessionController` | `succession/` (+ `candidates/`, `positions/`) | `admin,hr_manager,supervisor` (staff: no access) · admin/HR full confidential management · supervisors see redacted direct-report candidates/positions and manage those milestones only |
 | Recognition | `RecognitionController` | `recognition/` (+ `badges/`, `posts/`, `comments/`, `certificates/`) | public wall: all · private: sender/recipient/HR/Admin · writes require a linked employee · badges/moderation/points: `admin,hr_manager` |
 | Awards & Certificates | `AwardController` + `AwardService` | `recognition/awards/` (`index`, `certificate`, `badge-svg`) | `/recognition/awards`: all authenticated (own awards; HR/Admin all) · type/issue/revoke/run-auto: `admin,hr_manager` · `GET /awards/verify/{code}`, `GET /awards/badge/{code}.svg`: public, `throttle:60,1` |
-| Reports & Analytics | `ReportController` | `reports/` (`index`, `performance`, `compliance`, `appraisal`) | `admin,hr_manager,supervisor` (includes CSV exports for performance & compliance) |
+| Reports & Analytics | `ReportController` | `reports/` (`index`, `performance`, `compliance`, `appraisal`, `_print-header`) | `admin,hr_manager,supervisor` (includes CSV exports for performance & compliance and dedicated `@media print` report layout) |
 | Employees | `EmployeeController` | `employees/` | group `admin,hr_manager,supervisor`; supervisor read is direct-report scoped · CRUD & separated PII anonymize (`POST /employees/{id}/anonymize`): `admin,hr_manager` · blurred until Record Access unlocked |
-| Departments | **inline closures in `routes/web.php`** (no controller) | `departments/index.blade.php` | `admin,hr_manager` (create, update, delete when empty) |
+| Departments | **inline closures in `routes/web.php`** (no controller) | `departments/index.blade.php` | `admin,hr_manager` (view, update, delete when empty; manual creation removed — provisioned by Core HR) |
 | Users & Audit | `UserController` (resource, no `show`) | `users/` | `users.*`, `settings.record-access-password`: `admin` only · `/audit/history` & `/audit/export`: `admin,hr_manager` |
 | Record Access Gate | `RecordAccessController` | `partials/record-access-overlay.blade.php` | all authenticated (`POST /record-access/unlock`, `POST /record-access/lock`) |
 | Profile, 2FA & GDPR | `ProfileController` | `profile/` (`edit.blade.php`, `totp-setup.blade.php`) | all authenticated (`GET /profile/export-data` JSON portability, `POST /profile/gdpr-consent`, `DELETE /profile` cascading erasure, TOTP setup/confirm/disable) |

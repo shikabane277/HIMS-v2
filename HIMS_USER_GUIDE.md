@@ -35,9 +35,9 @@ Welcome to the **HIMS Performance & Development Module**! This guide describes w
 2. Enter your **email address** and **password**, then click **Log In**. A **deactivated** account, or a **Trainee** account whose access end date has passed, is refused here with a message telling you whom to contact.
 3. Complete the **Two-Factor Verification** step:
    - **If you have enabled an Authenticator App (TOTP)** on your profile, enter the 6-digit code from your authenticator app (Google Authenticator, Microsoft Authenticator, Authy, etc.).
-   - **Otherwise (Email OTP)**, HIMS sends a 6-digit verification code to your email address (valid for 5 minutes). Enter the code and click **Verify**.
+   - **Otherwise (Email OTP)**, HIMS sends a 6-character verification code to your email address (valid for 5 minutes; a live countdown timer on screen shows the remaining time before expiration). Enter the code and click **Verify & Sign In**.
 4. If an Administrator recently created your account or reset your password, you will be prompted to set a new password before reaching the dashboard.
-5. On your first login, a **Data Privacy & GDPR Notice** banner appears at the bottom of the screen. Click **I Understand & Consent** to record your acknowledgement.
+5. On your first login, a **GDPR & RA 10173 Data Protection Notice** banner appears at the bottom of the screen. Click **Acknowledge** to record your acknowledgement.
 
 There is no self-registration and no self-service "Forgot Password" link — accounts and password resets are administered by an Administrator through **Users & Access**.
 
@@ -127,9 +127,9 @@ The **Dashboard** is the first page you see after logging in, and it changes dep
 >
 > **"Pending" means the cycle is still running.** A review counts as pending until its cycle's end date passes, at which point it freezes and drops off the tile — being marked *Finished* does not remove it, and neither does leaving it in *Draft*. So the count answers "how much review work can still be done", not "how much is unwritten".
 
-**Staff** see a personal view of their own records.
+**Staff** and **Trainees** see a personal view of their own records (Trainees see their **Access Until** date instead of a review score).
 
-Every figure on the dashboard is calculated live from the database.
+Every KPI summary card across every role's dashboard is **clickable** and opens the corresponding module (such as Employees, Performance Reviews, Credentials, AI Gap Analysis, Courses, Training Sessions, Required Training, CPD, or Users & Access). Every figure on the dashboard is calculated live from the database.
 
 ---
 
@@ -189,7 +189,7 @@ Below the figures are six panels:
 
 #### Review Cycles
 
-A **review cycle** is an evaluation period (probationary, quarterly, semi-annual, or annual) with a status of *planned*, *active*, *closed*, or *archived*. The status is mostly a label: **a cycle closes itself when its end date passes** — the list shows it as *Closed* whether or not anyone edited the status, and *Archived* is the only status that means something the date does not (an archived cycle is one you do not want the ordinary rules applied to). A cycle whose end date is today is still open for the whole day; it closes the day after.
+A **review cycle** is an evaluation period (probationary, quarterly, semi-annual, or annual) with a status of *planned*, *active*, *closed*, or *archived*. Use the **Status** dropdown above the Review Cycles table to filter cycles by **Active**, **Planned**, **Closed**, or **Archived**. The status is mostly a label: **a cycle closes itself when its end date passes** — the list shows it as *Closed* whether or not anyone edited the status, and *Archived* is the only status that means something the date does not (an archived cycle is one you do not want the ordinary rules applied to). A cycle whose end date is today is still open for the whole day; it closes the day after.
 
 **For Admins/HR Managers:**
 1. Click **Performance** in the sidebar.
@@ -951,17 +951,15 @@ The **Reports To** list contains only active People Managers with Supervisor, HR
 
 Available to **Admins** and **HR Managers**.
 
-- **View** departments with their head, headcount and code
-- **Add** a new department: a name (required and unique), an optional department code, and a **clinical** flag
+- **View** departments with their head, headcount and code *(departments are provided by the Core HR module — there is no **Add Department** button)*
+- **Edit** a department's name, code, clinical/administrative type, **Department Head**, or active status using the edit (✏️) button
+- **Delete** an empty department (departments with active staff cannot be deleted until employees are reassigned)
 
-> Departments cannot be edited or deleted from the system once created.
+### Sidebar: 📊 Reports & Analytics (Admins, HR Managers & Supervisors)
 
-> **The department head cannot be set from this screen, or from anywhere else in HIMS.** `head_employee_id` is populated only by the demo seeder, so a department you create here has no head recorded — which matters because the credential-alert escalation copies the department head in. Departments added through this screen escalate to the employee and their supervisor only.
-
-### Sidebar: 📊 Reports & Analytics (Admins & HR Managers)
-
-- **View** executive workforce, performance, competency, training, and compliance analytics
-- **Generate Custom Reports** and **Export CSV** datasets for hospital leadership and accreditation audits
+- **View** executive appraisal overview, individual appraisal analytics, performance evaluation, and credential compliance reports
+- **Print / PDF** produces a clean, formatted report layout containing only the report header, KPI cards, charts, and data tables (website navigation, filter bars, and action columns are automatically hidden)
+- **Export CSV** datasets for performance evaluations and credential compliance
 
 ### Sidebar: 🔐 Users & Access (Admin only)
 

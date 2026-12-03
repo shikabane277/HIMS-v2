@@ -66,7 +66,9 @@ Data Portability, and the Dashboard and My Development surfaces.
   `/awards/verify/{code}` and a shareable SVG badge shown on the employee profile.
   Service and CPD awards are issued automatically (`php artisan hims:auto-awards`).
 - **Reports & Analytics (`/reports`)** — executive workforce, performance, competency,
-  learning, and compliance analytics with custom report generation and CSV export.
+  learning, and compliance analytics with a dedicated print/PDF layout (`@media print`
+  hiding shell chrome and controls) and CSV exports for performance and compliance
+  (`admin`, `hr_manager`, `supervisor`).
 - **AI Gap Analysis** — a per-employee and per-department competency gap narrative
   built from assessments and review scores, with strict privacy defaults
   (`ai_include_comments = 0`, `ai_redact_names = 1`). Every gap shows its arithmetic
@@ -82,12 +84,14 @@ Data Portability, and the Dashboard and My Development surfaces.
   **Employee personal data is strictly off-limits (`AiAccessPolicy` blocks `employees`
   for all roles).** Destructive actions require an explicit in-chat confirmation.
 - **Security, 2FA, Record Access & GDPR / RA 10173 Compliance** — mandatory Two-Factor
-  Authentication on every login (Email OTP or RFC 6238 Authenticator App TOTP),
+  Authentication on every login (Email OTP with a live 5-minute expiration countdown timer
+  or RFC 6238 Authenticator App TOTP),
   2-minute silent session inactivity timeout that returns to a public landing page,
   in-place **Record Access Password**
   blur/unlock gate (`RecordAccess`), HTTP security headers (`SecurityHeaders`),
-  explicit GDPR privacy consent banner, self-service **Download My Data (JSON)**
-  (`GET /profile/export-data`), self-service account erasure (`DELETE /profile`),
+  explicit GDPR privacy consent banner (**Acknowledge**), self-service **Download My Data
+  (JSON)** (`GET /profile/export-data`) and **Download My Details as CSV** (`GET /profile/export-csv`),
+  self-service account erasure (`DELETE /profile`),
   separated employee PII anonymization (`POST /employees/{id}/anonymize`), and daily
   automated data retention pruning (`php artisan hims:prune-expired-data`). The audit
   trail is a SHA-256 hash chain (`php artisan hims:audit-verify`), with baseline logging
@@ -229,7 +233,7 @@ php artisan hims:mail-test you@example.com
 ### Tests and formatting
 
 ```bash
-composer test                                    # full suite (362 tests; 21 sqlite skips)
+composer test                                    # full suite (1,215 tests; 21 sqlite skips)
 php artisan test --filter=test_profile_page_is_displayed
 vendor/bin/pint                                  # code formatter
 ```
