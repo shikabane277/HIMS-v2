@@ -77,8 +77,11 @@ RUN php artisan package:discover --ansi \
              bootstrap/cache \
  && chown -R www-data:www-data storage bootstrap/cache
 
-# Documentation only — Render injects the real PORT and ignores EXPOSE.
+# Documentation only — PaaS hosts inject the real PORT and ignore EXPOSE.
 EXPOSE 10000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+ CMD wget -qO- "http://127.0.0.1:${PORT:-10000}/up" >/dev/null 2>&1 || exit 1
 
 # CMD, not ENTRYPOINT. Render's "Docker Command" field replaces the image's
 # command and cannot override an entrypoint, and the credential-expiry cron job
