@@ -2,7 +2,7 @@
 
 HIMS v2 — the Performance & Development module of a Hospital Information Management System for a Philippine hospital. Laravel 13 / PHP 8.3, MySQL 8, server-rendered Blade.
 
-**The Laravel app lives in `hims-app/`, not the repo root. Run all commands from there.**
+**The Laravel app lives at the repository root.**
 
 ## Commands
 

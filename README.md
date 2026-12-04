@@ -135,11 +135,8 @@ SQLite is used only by the test suite (in-memory) — not for running the app.
 
 ```bash
 git clone https://github.com/shikabane277/HIMS-v2.git
-cd HIMS-v2/hims-app
+cd HIMS-v2
 ```
-
-> The Laravel application lives in **`hims-app/`**, not the repository root. Run all
-> commands from there.
 
 **1. Install dependencies and create your environment file**
 
@@ -256,7 +253,7 @@ DB_CONNECTION=mysql DB_DATABASE=hims_scratch php artisan test
 
 ## Configuration
 
-All configuration is via `hims-app/.env`. See `.env.example` for the annotated full
+All configuration is via `.env`. See `.env.example` for the annotated full
 list; these are the settings that matter most.
 
 ### Application
@@ -325,5 +322,5 @@ replace this section — for example:
 
 > Released under the [MIT License](LICENSE).
 
-(The `"license": "MIT"` line in `hims-app/composer.json` is inherited from the stock
+(The `"license": "MIT"` line in `composer.json` is inherited from the stock
 Laravel skeleton and is *not* a license grant for this project.)

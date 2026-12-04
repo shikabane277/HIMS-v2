@@ -7,14 +7,14 @@
     @include('partials.security-protect')
     @include('partials.favicon')
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     @include('partials.app-css')
     <style>
         body {
-            background-color: #0f172a;
-            color: #334155;
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #f6f8fb;
+            color: #24313f;
+            font-family: 'Poppins', -apple-system, BlinkMacSystemFont, sans-serif;
             margin: 0;
             padding: 0;
             min-height: 100vh;
@@ -24,12 +24,12 @@
             margin: 40px auto;
             background: #ffffff;
             border-radius: 16px;
-            box-shadow: 0 20px 40px rgba(0,0,0,0.25);
+            box-shadow: 0 12px 36px rgba(15,23,42,0.08);
             overflow: hidden;
-            border: 1px solid #e2e8f0;
+            border: 1px solid #e5e7eb;
         }
         .tos-header {
-            background: linear-gradient(135deg, #064e3b 0%, #065f46 50%, #047857 100%);
+            background: linear-gradient(135deg, #007a4d 0%, #008f5b 50%, #00a86b 100%);
             color: #ffffff;
             padding: 40px 48px;
             position: relative;

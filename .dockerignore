@@ -29,7 +29,16 @@ phpunit.xml
 .phpunit.result.cache
 .git
 .github
+.claude
+.clinerules
 .idea
 .vscode
+.playwright-mcp
+.postman
+.workflow-output
+playwright-tests
+postman
+icon-source
+docs
 *.md
 _claude_backup_*

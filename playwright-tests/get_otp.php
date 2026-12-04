@@ -1,6 +1,6 @@
 <?php
-require __DIR__ . '/../hims-app/vendor/autoload.php';
-$app = require_once __DIR__ . '/../hims-app/bootstrap/app.php';
+require __DIR__ . '/../vendor/autoload.php';
+$app = require_once __DIR__ . '/../bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 
 $email = $argv[1] ?? 'claudiokhyelandrei@gmail.com';
