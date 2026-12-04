@@ -45,13 +45,16 @@ echo "==> preparing writable paths"
 mkdir -p storage/framework/cache/data storage/framework/sessions \
          storage/framework/views storage/app/public storage/logs \
          bootstrap/cache
-chown -R www-data:www-data storage bootstrap/cache
 
 if [ -z "${APP_KEY:-}" ]; then
-    echo "!!  APP_KEY is empty. Sessions and the two encrypted columns"          >&2
-    echo "!!  (employees.phone, employee_credentials.credential_number) will"   >&2
-    echo "!!  fail. Generate one locally with 'php artisan key:generate --show'" >&2
-    echo "!!  and paste it into your deployment environment variables."          >&2
+    echo "!!  APP_KEY is empty — generating a fallback key so the app can boot."    >&2
+    echo "!!  Paste a permanent APP_KEY in your host's Environment settings so"    >&2
+    echo "!!  sessions and encrypted columns persist across container rebuilds."    >&2
+    if [ ! -f storage/app/.generated_app_key ]; then
+        php -r "echo 'base64:'.base64_encode(random_bytes(32));" > storage/app/.generated_app_key
+    fi
+    APP_KEY="$(cat storage/app/.generated_app_key)"
+    export APP_KEY
 fi
 
 echo "==> db config: driver=${DB_CONNECTION:-unset} host=${DB_HOST:-unset} port=${DB_PORT:-3306} db=${DB_DATABASE:-unset} db_url=$([ -n "${DB_URL:-}" ] && echo set || echo unset)"
@@ -76,6 +79,10 @@ echo "==> caching config, routes and views"
 php artisan config:cache
 php artisan route:cache
 php artisan view:cache
+
+# Re-apply ownership AFTER artisan commands run as root so php-fpm (www-data)
+# can write logs, sessions, and compiled views without permission errors.
+chown -R www-data:www-data storage bootstrap/cache
 
 # php-fpm backgrounds itself; nginx stays in the foreground so the container's
 # lifetime is nginx's lifetime and Render sees the process it is supervising.
