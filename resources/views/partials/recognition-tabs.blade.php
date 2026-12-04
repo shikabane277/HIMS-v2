@@ -29,7 +29,7 @@
     </a>
     <a href="{{ route('recognition.certificates.index') }}"
        class="hims-tab {{ $isCertificates && ! $isAwards ? 'active' : '' }}">
-        <i class="bi bi-patch-check"></i> Course Certificates
+        <i class="bi bi-patch-check"></i> Certificates
     </a>
     @if($canModerate)
     <a href="{{ route('recognition.index', ['view' => 'private']) }}"

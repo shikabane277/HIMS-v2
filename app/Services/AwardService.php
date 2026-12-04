@@ -32,7 +32,10 @@ class AwardService
         'cpd_hours_year' => 'Qualified CPD hours in a calendar year',
     ];
 
-    public function __construct(private NotificationService $notifications) {}
+    public function __construct(
+        private NotificationService $notifications,
+        private CertificateService $certificates,
+    ) {}
 
     /**
      * Issue one award. Returns the new award_id.
@@ -52,6 +55,8 @@ class AwardService
         $id = (string) Str::uuid();
         $date = $awardedOn ? Carbon::parse($awardedOn) : now();
 
+        $code = $this->newCode($date);
+
         DB::table('employee_awards')->insert([
             'award_id' => $id,
             'award_type_id' => $awardTypeId,
@@ -61,11 +66,26 @@ class AwardService
             'period_label' => $periodLabel,
             'awarded_by' => $awardedBy,
             'source' => $source,
-            'certificate_code' => $this->newCode($date),
+            'certificate_code' => $code,
             'status' => 'issued',
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+
+        $this->certificates->issue(
+            employeeId: $employeeId,
+            category: 'award',
+            title: $type->certificate_title ?: 'Certificate of Recognition',
+            subtitle: $type->name.($periodLabel ? ' — '.$periodLabel : ''),
+            description: $citation ?: $type->certificate_body,
+            issuedDate: $date->toDateString(),
+            issuedByName: $type->signatory_name ?: 'Hospital Director',
+            issuedByTitle: $type->signatory_title ?: 'Human Resources · HIMS',
+            accentColor: $type->badge_color ?: '#00a86b',
+            sourceTable: 'employee_awards',
+            sourceId: $id,
+            preferredCode: $code,
+        );
 
         AuditTrail::record('issue_award', 'employee_awards', $id, afterState: [
             'award_type' => $type->name,
@@ -97,6 +117,8 @@ class AwardService
             'revoked_at' => now(),
             'updated_at' => now(),
         ]);
+
+        $this->certificates->revokeBySource('employee_awards', $awardId, $reason);
 
         AuditTrail::record('revoke_award', 'employee_awards', $awardId,
             beforeState: ['status' => $award->status],

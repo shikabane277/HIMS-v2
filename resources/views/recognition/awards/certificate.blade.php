@@ -63,7 +63,12 @@
             <div class="verify bad"><i class="bi bi-x-octagon-fill"></i> This award was revoked{{ $award->revoked_at ? ' on '.\Carbon\Carbon::parse($award->revoked_at)->format('F j, Y') : '' }}. Reason: {{ $award->revoked_reason }}</div>
         @endif
         <div class="btns">
+            @auth
+            <a class="btn primary" href="{{ route('recognition.certificates.pdf', $award->certificate_code) }}"><i class="bi bi-file-earmark-pdf"></i> Download PDF</a>
+            <button class="btn" onclick="window.print()"><i class="bi bi-printer"></i> Print</button>
+            @else
             <button class="btn primary" onclick="window.print()"><i class="bi bi-file-earmark-pdf"></i> Download PDF</button>
+            @endauth
             <a class="btn" href="{{ route('awards.badge', $award->certificate_code) }}" download="{{ $award->certificate_code }}.svg"><i class="bi bi-download"></i> Badge image</a>
             <button class="btn" onclick="navigator.clipboard && navigator.clipboard.writeText(@json($verifyUrl)).then(function(){ var t=document.getElementById('toast'); t.classList.add('show'); setTimeout(function(){ t.classList.remove('show'); }, 1800); });"><i class="bi bi-link-45deg"></i> Copy link</button>
             <a class="btn" target="_blank" rel="noopener" href="https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name={{ urlencode($award->award_name) }}&organizationName={{ urlencode('HIMS Hospital') }}&issueYear={{ \Carbon\Carbon::parse($award->awarded_on)->year }}&issueMonth={{ \Carbon\Carbon::parse($award->awarded_on)->month }}&certUrl={{ urlencode($verifyUrl) }}&certId={{ urlencode($award->certificate_code) }}"><i class="bi bi-linkedin"></i> Add to LinkedIn</a>

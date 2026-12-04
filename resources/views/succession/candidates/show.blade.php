@@ -143,6 +143,24 @@
                     @elseif($candidate->promotion_override_reason)
                         <div class="hims-alert warning"><i class="bi bi-exclamation-triangle"></i> Promoted with override: {{ $candidate->promotion_override_reason }}</div>
                     @endif
+                    @if($candidate->status === 'promoted')
+                        @php
+                            $promoCertCode = \Illuminate\Support\Facades\DB::table('recognition_certificates')
+                                ->where('source_table', 'succession_candidates')
+                                ->where('source_id', $candidate->candidate_id)
+                                ->value('certificate_code');
+                        @endphp
+                        @if($promoCertCode)
+                        <div class="d-flex gap-2 mb-3" style="flex-wrap:wrap">
+                            <a href="{{ route('recognition.certificates.show', $promoCertCode) }}" class="btn-hims btn-hims-outline btn-sm">
+                                <i class="bi bi-patch-check"></i> View Promotion Certificate
+                            </a>
+                            <a href="{{ route('recognition.certificates.pdf', $promoCertCode) }}" class="btn-hims btn-hims-primary btn-sm">
+                                <i class="bi bi-file-earmark-pdf"></i> Download PDF
+                            </a>
+                        </div>
+                        @endif
+                    @endif
 
                     <details style="border:1px solid var(--hims-border);border-radius:10px;padding:10px 14px">
                         <summary style="cursor:pointer;font-weight:600;font-size:13px">Position requirements</summary>

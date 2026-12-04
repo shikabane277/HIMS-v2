@@ -220,8 +220,13 @@
             <i class="bi bi-arrow-left"></i> Back
         </a>
         <div style="display:flex;gap:10px">
-            <button onclick="window.print()" class="btn btn-primary">
-                <i class="bi bi-printer"></i> Print / Download PDF
+            @auth
+            <a href="{{ route('recognition.certificates.pdf', $certificate->certificate_code) }}" class="btn btn-primary">
+                <i class="bi bi-file-earmark-pdf"></i> Download PDF
+            </a>
+            @endauth
+            <button onclick="window.print()" class="btn {{ auth()->check() ? 'btn-outline' : 'btn-primary' }}">
+                <i class="bi bi-printer"></i> Print
             </button>
         </div>
     </div>

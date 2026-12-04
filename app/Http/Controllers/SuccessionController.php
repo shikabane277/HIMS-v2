@@ -568,10 +568,24 @@ class SuccessionController extends Controller
                 'override_reason' => $result['qualified'] ? null : $override,
             ]);
 
+        app(\App\Services\CertificateService::class)->issue(
+            employeeId: $candidate->employee_id,
+            category: 'promotion',
+            title: 'Certificate of Promotion',
+            subtitle: $position->position_title,
+            description: 'Confirmed promotion to '.$position->position_title.' following hospital succession readiness evaluation.',
+            issuedDate: $now->toDateString(),
+            issuedByName: 'Human Resources Director',
+            issuedByTitle: 'Succession & Talent Management · HIMS HR3',
+            accentColor: '#7c3aed',
+            sourceTable: 'succession_candidates',
+            sourceId: $id,
+        );
+
         app(NotificationService::class)->notify(
             $candidate->employee_id, 'succession_promoted',
             'Promotion confirmed: '.$position->position_title,
-            'HR has confirmed your promotion. Your new position and pay will be updated in the employee records (HR1).',
+            'HR has confirmed your promotion and generated your Promotion Certificate under Recognition → Certificates. Your new position and pay will be updated in the employee records (HR1).',
             'succession_candidates', $id);
 
         return redirect()->route('succession.candidates.show', $id)->with('success',

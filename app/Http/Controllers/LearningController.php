@@ -579,6 +579,21 @@ class LearningController extends Controller
                 'updated_at' => now(),
             ]);
 
+            app(\App\Services\CertificateService::class)->issue(
+                employeeId: $enrollment->employee_id,
+                category: 'course',
+                title: 'Certificate of Completion',
+                subtitle: $enrollment->title,
+                description: 'Successfully completed the required hospital learning course'.($hours > 0 ? ' ('.$hours.' CPD credit hours).' : '.'),
+                issuedDate: now()->toDateString(),
+                issuedByName: 'Training & Development Officer',
+                issuedByTitle: 'Learning & CPD · HIMS HR3',
+                accentColor: '#0284c7',
+                sourceTable: 'certificates',
+                sourceId: $certId,
+                preferredCode: $certCode,
+            );
+
             DB::table('course_enrollments')->where('enrollment_id', $enrollmentId)->update([
                 'status' => 'completed',
                 'completed_at' => now(),

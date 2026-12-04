@@ -313,6 +313,23 @@ class RecognitionController extends Controller
                 'recognition_post',
                 $postId,
             );
+
+            $badge = ! empty($validated['badge_id'])
+                ? DB::table('recognition_badges')->where('badge_id', $validated['badge_id'])->first()
+                : null;
+
+            app(\App\Services\CertificateService::class)->issue(
+                employeeId: $recipient->employee_id,
+                category: 'recognition',
+                title: 'Certificate of Appreciation',
+                subtitle: $badge?->badge_name ?: 'Hospital Values Recognition',
+                description: $validated['message'],
+                issuedByName: $authorName,
+                issuedByTitle: ($postType === 'supervisor' ? 'Supervisor Recognition' : 'Peer Recognition').' · HIMS',
+                accentColor: $badge?->badge_color ?: '#059669',
+                sourceTable: 'recognition_posts',
+                sourceId: $postId,
+            );
         });
 
         AuditTrail::record('recognition_created', 'recognition_posts', $postId, afterState: [
@@ -462,6 +479,13 @@ class RecognitionController extends Controller
             beforeState: ['moderation_status' => $post->moderation_status, 'moderation_note' => $post->moderation_note],
             afterState: $validated,
         );
+
+        $certService = app(\App\Services\CertificateService::class);
+        if ($validated['moderation_status'] === 'approved') {
+            $certService->restoreBySource('recognition_posts', $postId);
+        } else {
+            $certService->revokeBySource('recognition_posts', $postId, $validated['moderation_note'] ?? 'Recognition post '.$validated['moderation_status']);
+        }
 
         if ($post->author_id !== $this->currentEmployeeId()) {
             $notifications->notify(

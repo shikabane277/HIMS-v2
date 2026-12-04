@@ -11,6 +11,7 @@ use App\Http\Controllers\GlobalSearchController;
 use App\Http\Controllers\LearningController;
 use App\Http\Controllers\PerformanceController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\RecognitionCertificateController;
 use App\Http\Controllers\RecognitionController;
 use App\Http\Controllers\RecordAccessController;
 use App\Http\Controllers\ReportController;
@@ -343,13 +344,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // administrator may read the wall but cannot impersonate an employee.
     Route::prefix('recognition')->name('recognition.')->group(function () {
         Route::get('/', [RecognitionController::class, 'index'])->name('index');
-        Route::get('/certificates', [LearningController::class, 'certificatesIndex'])->name('certificates.index');
+        Route::get('/certificates', [RecognitionCertificateController::class, 'index'])->name('certificates.index');
+        Route::get('/certificates/{code}', [RecognitionCertificateController::class, 'show'])->name('certificates.show');
+        Route::get('/certificates/{code}/pdf', [RecognitionCertificateController::class, 'pdf'])->name('certificates.pdf');
         Route::get('/awards', [AwardController::class, 'index'])->name('awards.index');
         Route::post('/posts', [RecognitionController::class, 'storePost'])->name('posts.store');
         Route::post('/posts/{postId}/react', [RecognitionController::class, 'react'])->name('react');
         Route::post('/posts/{postId}/comments', [RecognitionController::class, 'storeComment'])->name('comments.store');
 
         Route::middleware('role:admin,hr_manager')->group(function () {
+            Route::post('/certificates', [RecognitionCertificateController::class, 'store'])->name('certificates.store');
+            Route::post('/certificates/{id}/revoke', [RecognitionCertificateController::class, 'revoke'])->name('certificates.revoke');
             Route::post('/badges', [RecognitionController::class, 'storeBadge'])->name('badges.store');
             Route::post('/awards/types', [AwardController::class, 'storeType'])->name('awards.types.store');
             Route::put('/awards/types/{id}', [AwardController::class, 'updateType'])->name('awards.types.update');
