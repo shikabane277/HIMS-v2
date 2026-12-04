@@ -61,8 +61,13 @@ return [
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA') ?: (function () {
-                    $host = env('DB_HOST', '127.0.0.1');
-                    if ($host === '127.0.0.1' || $host === 'localhost') {
+                    $host = (string) env('DB_HOST', '127.0.0.1');
+                    // Only auto-attach public system CA bundles for managed cloud TLS hosts (e.g. TiDB Cloud);
+                    // local or internal Docker MariaDB/MySQL hosts often run without TLS or with self-signed certs.
+                    if ($host === '' || $host === '127.0.0.1' || $host === 'localhost' || ! str_contains($host, '.')) {
+                        return null;
+                    }
+                    if (! str_contains($host, 'tidbcloud') && ! filter_var(env('DB_SSL', false), FILTER_VALIDATE_BOOLEAN)) {
                         return null;
                     }
                     foreach ([

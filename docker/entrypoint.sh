@@ -33,6 +33,10 @@ fi
 [ -z "${DB_PASSWORD:-}" ] && [ -n "${MARIADB_PASSWORD:-}" ] && export DB_PASSWORD="${MARIADB_PASSWORD}"
 [ -z "${DB_PASSWORD:-}" ] && [ -n "${MYSQL_PASSWORD:-}" ] && export DB_PASSWORD="${MYSQL_PASSWORD}"
 
+if [ -z "${DB_CONNECTION:-}" ] && { [ -n "${DB_URL:-}" ] || [ -n "${DB_HOST:-}" ] || [ -n "${DB_DATABASE:-}" ]; }; then
+    export DB_CONNECTION="mysql"
+fi
+
 echo "==> nginx will listen on ${PORT}"
 mkdir -p /run/nginx /var/log/nginx
 envsubst '${PORT}' < /etc/nginx/templates/hims.conf.template > /etc/nginx/http.d/hims.conf
