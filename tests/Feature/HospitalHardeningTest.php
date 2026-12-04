@@ -211,15 +211,11 @@ class HospitalHardeningTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $this->actingAs($admin)->put(route('departments.update', $deptId), [
-            'name' => 'Renal Dialysis Unit',
-            'department_code' => 'RDU',
-            'is_clinical' => 1,
-        ])->assertRedirect();
+        $this->actingAs($admin)->delete(route('departments.destroy', $deptId))->assertRedirect();
 
         $this->assertDatabaseHas('audit_trails', [
-            'action' => 'http_put',
-            'resource_type' => 'departments.update',
+            'action' => 'http_delete',
+            'resource_type' => 'departments.destroy',
             'user_id' => (string) $admin->id,
         ]);
     }
@@ -227,18 +223,13 @@ class HospitalHardeningTest extends TestCase
     public function test_failed_validation_is_not_audited_and_secrets_are_redacted(): void
     {
         $admin = $this->user('admin');
-        $deptId = (string) Str::uuid();
-        DB::table('departments')->insert([
-            'department_id' => $deptId,
-            'name' => 'ICU Ward',
-            'department_code' => 'ICU',
-            'is_clinical' => true,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
 
-        $this->actingAs($admin)->put(route('departments.update', $deptId), ['name' => ''])->assertSessionHasErrors('name');
-        $this->assertDatabaseMissing('audit_trails', ['resource_type' => 'departments.update']);
+        $this->actingAs($admin)->post(route('settings.record-access-password'), [
+            'current_admin_password' => 'password',
+            'record_access_password' => '',
+            'record_access_password_confirmation' => '',
+        ])->assertSessionHasErrors('record_access_password');
+        $this->assertDatabaseMissing('audit_trails', ['resource_type' => 'settings.record-access-password']);
 
         $this->actingAs($admin)->post(route('settings.record-access-password'), [
             'current_admin_password' => 'password',

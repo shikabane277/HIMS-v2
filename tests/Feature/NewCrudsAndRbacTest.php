@@ -274,31 +274,18 @@ class NewCrudsAndRbacTest extends TestCase
         ]);
     }
 
-    public function test_admin_and_hr_can_update_and_delete_department_and_prevent_staffed_delete(): void
+    public function test_admin_and_hr_can_delete_department_and_prevent_staffed_delete(): void
     {
         $newDeptId = $this->createDepartment('Radiology');
 
-        // Staff cannot update or delete
-        $this->actingAs($this->staffUser)
-            ->put(route('departments.update', $newDeptId), ['name' => 'Renamed Dept'])
-            ->assertStatus(403);
-
+        // Staff cannot delete; department update route no longer exists
         $this->actingAs($this->staffUser)
             ->delete(route('departments.destroy', $newDeptId))
             ->assertStatus(403);
 
-        // Admin updates department
         $this->actingAs($this->adminUser)
-            ->put(route('departments.update', $newDeptId), [
-                'name' => 'Advanced Radiology',
-                'is_clinical' => 1,
-            ])
-            ->assertRedirect(route('departments.index'));
-
-        $this->assertDatabaseHas('departments', [
-            'department_id' => $newDeptId,
-            'name' => 'Advanced Radiology',
-        ]);
+            ->put('/departments/'.$newDeptId, ['name' => 'Advanced Radiology'])
+            ->assertStatus(405);
 
         // Attach an active employee to the department
         $empId = $this->createEmployee('Rad', 'Tech', 'rad@hospital.test', [

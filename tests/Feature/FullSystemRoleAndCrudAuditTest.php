@@ -312,17 +312,6 @@ class FullSystemRoleAndCrudAuditTest extends TestCase
         $dept = DB::table('departments')->where('department_id', $deptId)->first();
         $this->assertNotNull($dept);
 
-        $this->put(route('departments.update', $dept->department_id), [
-            'name' => 'Neurology Care Center',
-            'department_code' => 'NCC',
-            'is_clinical' => 1,
-        ])->assertRedirect();
-
-        $this->assertDatabaseHas('departments', [
-            'department_id' => $dept->department_id,
-            'name' => 'Neurology Care Center',
-        ]);
-
         $this->delete(route('departments.destroy', $dept->department_id))->assertSessionHas('success');
         $this->assertDatabaseMissing('departments', ['department_id' => $dept->department_id]);
 

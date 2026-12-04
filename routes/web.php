@@ -407,34 +407,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
                         'h.first_name', 'h.last_name')
                     ->orderBy('d.name')->get();
 
-                $employees = DB::table('employees')->where('employment_status', 'active')->orderBy('first_name')->get();
-
-                return view('departments.index', compact('depts', 'employees'));
+                return view('departments.index', compact('depts'));
             })->name('index');
-
-            Route::put('/{id}', function (Request $request, string $id) {
-                $dept = DB::table('departments')->where('department_id', $id)->first();
-                abort_if(! $dept, 404);
-
-                $request->validate([
-                    'name' => 'required|string|max:150|unique:departments,name,'.$id.',department_id',
-                    'department_code' => 'nullable|string|max:20|unique:departments,department_code,'.$id.',department_id',
-                    'head_employee_id' => 'nullable|string|exists:employees,employee_id',
-                    'is_clinical' => 'nullable|boolean',
-                    'is_active' => 'nullable|boolean',
-                ]);
-
-                DB::table('departments')->where('department_id', $id)->update([
-                    'name' => $request->name,
-                    'department_code' => $request->department_code ?: null,
-                    'head_employee_id' => $request->head_employee_id ?: null,
-                    'is_clinical' => $request->boolean('is_clinical'),
-                    'is_active' => $request->has('is_active') ? $request->boolean('is_active') : true,
-                    'updated_at' => now(),
-                ]);
-
-                return redirect()->route('departments.index')->with('success', 'Department updated.');
-            })->name('update');
 
             Route::delete('/{id}', function (string $id) {
                 $dept = DB::table('departments')->where('department_id', $id)->first();

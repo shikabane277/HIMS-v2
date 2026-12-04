@@ -95,17 +95,6 @@
                         <i class="bi bi-people"></i> Staff
                     </a>
                     @can('manage-employees')
-                    <button type="button" class="btn-hims btn-hims-outline btn-sm"
-                            data-modal-open="editDeptModal"
-                            data-dept-edit
-                            data-action="{{ route('departments.update', $dept->department_id) }}"
-                            data-name="{{ $dept->name }}"
-                            data-code="{{ $dept->department_code ?? '' }}"
-                            data-clinical="{{ $dept->is_clinical ? '1' : '0' }}"
-                            data-head="{{ $dept->head_employee_id ?? '' }}"
-                            data-active="{{ ($dept->is_active ?? true) ? '1' : '0' }}">
-                        <i class="bi bi-pencil"></i>
-                    </button>
                     @if(($dept->employee_count ?? 0) === 0)
                     <form method="POST" action="{{ route('departments.destroy', $dept->department_id) }}"
                           onsubmit="return confirm('Delete department {{ addslashes($dept->name) }}?')">
@@ -133,76 +122,5 @@
     </div>
     @endforelse
 </div>
-
-@can('manage-employees')
-@push('modals')
-{{-- Edit Dept Modal --}}
-<div class="hims-modal-backdrop" id="editDeptModal">
-    <div class="hims-modal" style="max-width:480px">
-        <div class="hims-modal-header">
-            <h5><i class="bi bi-pencil-square"></i> Edit Department</h5>
-            <button type="button" class="hims-modal-close" data-modal-dismiss>&times;</button>
-        </div>
-        <form method="POST" id="editDeptForm" action="">
-            @csrf
-            @method('PUT')
-            <div class="hims-modal-body">
-                <div class="mb-3">
-                    <label class="hims-label">Department Name *</label>
-                    <input type="text" name="name" id="edit_dept_name" class="hims-input" required maxlength="150">
-                </div>
-                <div class="mb-3">
-                    <label class="hims-label">Department Code</label>
-                    <input type="text" name="department_code" id="edit_dept_code" class="hims-input" maxlength="20">
-                </div>
-                <div class="mb-3">
-                    <label class="hims-label">Type</label>
-                    <select name="is_clinical" id="edit_dept_clinical" class="hims-input hims-select">
-                        <option value="1">Clinical</option>
-                        <option value="0">Administrative</option>
-                    </select>
-                </div>
-                <div class="mb-3">
-                    <label class="hims-label">Department Head</label>
-                    <select name="head_employee_id" id="edit_dept_head" class="hims-input hims-select">
-                        <option value="">-- No Head Assigned --</option>
-                        @foreach($employees ?? [] as $emp)
-                            <option value="{{ $emp->employee_id }}">{{ $emp->first_name }} {{ $emp->last_name }} ({{ $emp->employee_code }})</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="mb-3">
-                    <label class="d-flex align-items-center gap-2" style="cursor:pointer;font-size:13px;font-weight:600">
-                        <input type="checkbox" name="is_active" id="edit_dept_active" value="1"> Active Department
-                    </label>
-                </div>
-            </div>
-            <div class="hims-modal-footer">
-                <button type="button" class="btn-hims btn-hims-outline" data-modal-dismiss>Cancel</button>
-                <button type="submit" class="btn-hims btn-hims-primary"><i class="bi bi-check-circle"></i> Save Changes</button>
-            </div>
-        </form>
-    </div>
-</div>
-@endpush
-
-@include('partials.modal-js')
-
-@push('scripts')
-<script>
-document.addEventListener('click', function(e) {
-    const btn = e.target.closest('[data-dept-edit]');
-    if (!btn) return;
-    const form = document.getElementById('editDeptForm');
-    form.action = btn.dataset.action;
-    document.getElementById('edit_dept_name').value = btn.dataset.name;
-    document.getElementById('edit_dept_code').value = btn.dataset.code;
-    document.getElementById('edit_dept_clinical').value = btn.dataset.clinical;
-    document.getElementById('edit_dept_head').value = btn.dataset.head || '';
-    document.getElementById('edit_dept_active').checked = btn.dataset.active === '1';
-});
-</script>
-@endpush
-@endcan
 
 @endsection
