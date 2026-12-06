@@ -17,10 +17,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $trustedProxies = env('APP_TRUSTED_PROXIES');
-        if (! empty($trustedProxies)) {
-            $middleware->trustProxies(at: array_map('trim', explode(',', (string) $trustedProxies)));
-        }
+        $middleware->trustProxies(at: '*');
 
         $middleware->alias([
             'role' => EnsureUserHasRole::class,

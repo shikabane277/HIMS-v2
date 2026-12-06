@@ -30,11 +30,11 @@
     'use strict';
 
     var IDLE_LIMIT_MS = {{ \App\Http\Middleware\EnforceSessionTimeout::idleTimeoutSeconds() }} * 1000;
-    var HEARTBEAT_URL = @json(route('session.activity'));
+    var HEARTBEAT_URL = @json(route('session.activity', [], false));
     var HEARTBEAT_EVERY_MS = 60 * 1000;
     var lastBeat = Date.now();
     var beating = false;
-    var LOGIN_URL = @json(route('landing'));
+    var LOGIN_URL = @json(route('landing', [], false));
 
     var idleTimer = null;
     var lastActivity = Date.now();
@@ -65,7 +65,7 @@
             var body = new FormData();
             body.append('_token', csrfToken());
 
-            fetch('{{ route('logout') }}', {
+            fetch('{{ route('logout', [], false) }}', {
                 method: 'POST',
                 body: body,
                 headers: { 'X-CSRF-TOKEN': csrfToken(), 'Accept': 'application/json' },

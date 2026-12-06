@@ -160,7 +160,7 @@ function himsUnlockSensitiveRecords(event, form) {
     var metaCsrf = document.querySelector('meta[name="csrf-token"]');
     var csrf = metaCsrf ? metaCsrf.content : '';
 
-    fetch('{{ route('record-access.unlock') }}', {
+    fetch('{{ route('record-access.unlock', [], false) }}', {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -222,7 +222,7 @@ function himsLockSensitiveRecords() {
     var metaCsrf = document.querySelector('meta[name="csrf-token"]');
     var csrf = metaCsrf ? metaCsrf.content : '';
 
-    fetch('{{ route('record-access.lock') }}', {
+    fetch('{{ route('record-access.lock', [], false) }}', {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',

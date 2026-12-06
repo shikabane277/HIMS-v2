@@ -6,7 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <script>
         window.onerror = function(message, source, lineno, colno, error) {
-            fetch('{{ route("log-error") }}', {
+            fetch('{{ route("log-error", [], false) }}', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -465,7 +465,7 @@
             searchResults.textContent = '';
 
             try {
-                const response = await fetch('{{ route('search') }}?q=' + encodeURIComponent(query), {
+                const response = await fetch('{{ route('search', [], false) }}?q=' + encodeURIComponent(query), {
                     headers: { 'Accept': 'application/json' },
                     signal: searchRequest.signal,
                 });
@@ -559,7 +559,7 @@
             notifClear.addEventListener('click', async () => {
                 notifClear.disabled = true;
                 try {
-                    const response = await fetch('{{ route('notifications.read-all') }}', {
+                    const response = await fetch('{{ route('notifications.read-all', [], false) }}', {
                     method: 'POST',
                     headers: {
                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
@@ -785,7 +785,7 @@
 
         async function loadSessions() {
             try {
-                const res  = await fetch('{{ route("ai.sessions") }}', { headers: { 'Accept': 'application/json' } });
+                const res  = await fetch('{{ route("ai.sessions", [], false) }}', { headers: { 'Accept': 'application/json' } });
                 if (!res.ok) throw new Error('Conversation history request failed.');
                 const data = await res.json();
                 renderSessions(data.sessions || []);
@@ -862,7 +862,7 @@
 
         clearAllBtn.addEventListener('click', async () => {
             if (!confirm('Delete every conversation? This cannot be undone.')) return;
-            await fetch('{{ route("ai.history.clear") }}', {
+            await fetch('{{ route("ai.history.clear", [], false) }}', {
                 method: 'DELETE',
                 headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
             });
@@ -925,7 +925,7 @@
 
             const url = sessionId
                 ? '/ai/sessions/' + encodeURIComponent(sessionId) + '/messages'
-                : '{{ route("ai.history") }}';
+                : '{{ route("ai.history", [], false) }}';
 
             try {
                 const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
@@ -973,7 +973,7 @@
             const thinking = appendMsg('Thinking…', 'thinking');
 
             try {
-                const res = await fetch('{{ route("ai.query") }}', {
+                const res = await fetch('{{ route("ai.query", [], false) }}', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
