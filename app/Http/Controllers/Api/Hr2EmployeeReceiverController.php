@@ -50,6 +50,13 @@ class Hr2EmployeeReceiverController extends Controller
                 if (isset($emp['employment_status']) && is_scalar($emp['employment_status'])) {
                     $normalized = strtolower(trim((string) $emp['employment_status']));
                     $normalized = str_replace([' ', '-'], '_', $normalized);
+                    $normalized = match ($normalized) {
+                        'regular', 'probationary', 'contractual', 'casual', 'permanent', 'temporary', 'job_order', 'employed' => 'active',
+                        'resigned', 'retired', 'separated', 'dismissed', 'awol', 'end_of_contract' => 'terminated',
+                        'suspended', 'disabled' => 'inactive',
+                        'leave', 'maternity_leave', 'sick_leave' => 'on_leave',
+                        default => $normalized,
+                    };
                     $raw['employees'][$idx]['employment_status'] = $normalized;
                 }
             }
@@ -60,7 +67,7 @@ class Hr2EmployeeReceiverController extends Controller
             'schema_version' => ['nullable', 'numeric', 'min:1'],
             'source' => ['nullable', 'string', 'max:50'],
             'sent_at' => ['nullable', 'string', 'max:64'],
-            'employees' => ['present', 'array', 'max:2000'],
+            'employees' => ['present', 'array', 'max:5000'],
             'employees.*.core_employee_id' => ['required', 'string', 'max:64'],
             'employees.*.employee_number' => ['required', 'string', 'max:64'],
             'employees.*.work_email' => ['nullable', 'string', 'max:255'],
@@ -81,6 +88,20 @@ class Hr2EmployeeReceiverController extends Controller
 
         if ($validator->fails()) {
             $errors = $validator->errors()->toArray();
+            try {
+                DB::table('system_settings')->updateOrInsert(
+                    ['key' => 'hr2_last_422_debug'],
+                    [
+                        'value' => json_encode([
+                            'at' => now()->toIso8601String(),
+                            'batch_id' => $raw['batch_id'] ?? null,
+                            'errors' => $errors,
+                        ]),
+                        'updated_at' => now(),
+                    ]
+                );
+            } catch (\Throwable) {
+            }
             error_log('HR2_EMPLOYEE_PUSH_422: '.json_encode([
                 'batch_id' => $raw['batch_id'] ?? null,
                 'errors' => $errors,
