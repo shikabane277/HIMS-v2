@@ -44,6 +44,23 @@ class Hr2EmployeeReceiverTest extends TestCase
                 'employees' => [],
             ])
             ->assertStatus(422);
+
+        $this->withToken($this->token)
+            ->postJson('/api/v1/hr3/employees', [
+                'batch_id' => 'batch-bad-status',
+                'schema_version' => 1,
+                'source' => 'hr2',
+                'sent_at' => '2026-12-11T09:00:00+08:00',
+                'employees' => [
+                    [
+                        'core_employee_id' => 'HR3-EMP-999',
+                        'employee_number' => 'EMP-999',
+                        'employment_status' => 'invalid_status',
+                    ],
+                ],
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('employees.0.employment_status');
     }
 
     public function test_valid_batch_upserts_employees_departments_roles_and_is_idempotent(): void

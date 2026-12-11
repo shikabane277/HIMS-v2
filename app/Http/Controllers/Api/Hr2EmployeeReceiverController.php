@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 /**
  * Inbound receiver for HR2 (Workforce Management) employee master data reconciliation.
@@ -24,23 +25,23 @@ class Hr2EmployeeReceiverController extends Controller
             'batch_id' => ['required', 'string', 'max:100'],
             'schema_version' => ['required', 'integer', 'min:1'],
             'source' => ['required', 'string', 'max:50'],
-            'sent_at' => ['nullable', 'date'],
+            'sent_at' => ['required', 'date'],
             'employees' => ['required', 'array', 'min:1', 'max:2000'],
             'employees.*.core_employee_id' => ['required', 'string', 'max:64'],
             'employees.*.employee_number' => ['required', 'string', 'max:30'],
-            'employees.*.work_email' => ['required', 'string', 'email', 'max:255'],
-            'employees.*.first_name' => ['required', 'string', 'max:100'],
+            'employees.*.work_email' => ['nullable', 'string', 'email', 'max:255'],
+            'employees.*.first_name' => ['nullable', 'string', 'max:100'],
             'employees.*.middle_name' => ['nullable', 'string', 'max:100'],
-            'employees.*.last_name' => ['required', 'string', 'max:100'],
+            'employees.*.last_name' => ['nullable', 'string', 'max:100'],
             'employees.*.suffix' => ['nullable', 'string', 'max:30'],
             'employees.*.department_code' => ['nullable', 'string', 'max:20'],
-            'employees.*.department_name' => ['required', 'string', 'max:150'],
+            'employees.*.department_name' => ['nullable', 'string', 'max:150'],
             'employees.*.position_code' => ['nullable', 'string', 'max:50'],
-            'employees.*.position_title' => ['required', 'string', 'max:200'],
+            'employees.*.position_title' => ['nullable', 'string', 'max:200'],
             'employees.*.supervisor_core_employee_id' => ['nullable', 'string', 'max:64'],
             'employees.*.supervisor_employee_number' => ['nullable', 'string', 'max:30'],
-            'employees.*.employment_status' => ['required', 'string', 'max:20'],
-            'employees.*.hire_date' => ['required', 'date'],
+            'employees.*.employment_status' => ['required', 'string', Rule::in(['active', 'inactive', 'on_leave', 'terminated'])],
+            'employees.*.hire_date' => ['nullable', 'date'],
             'employees.*.contact_number' => ['nullable', 'string', 'max:40'],
         ]);
 
@@ -62,19 +63,21 @@ class Hr2EmployeeReceiverController extends Controller
             $supervisorLinks = [];
 
             foreach ($items as $emp) {
+                $deptName = trim((string) ($emp['department_name'] ?? '')) ?: 'General';
+                $posTitle = trim((string) ($emp['position_title'] ?? '')) ?: 'Staff';
                 $departmentId = $this->resolveOrCreateDepartment(
                     $emp['department_code'] ?? null,
-                    $emp['department_name']
+                    $deptName
                 );
                 $roleId = $this->resolveOrCreateRole(
                     $emp['position_code'] ?? null,
-                    $emp['position_title'],
+                    $posTitle,
                     $departmentId
                 );
 
                 $coreId = trim((string) $emp['core_employee_id']);
                 $empCode = trim((string) $emp['employee_number']);
-                $email = strtolower(trim((string) $emp['work_email']));
+                $email = strtolower(trim((string) ($emp['work_email'] ?? ''))) ?: strtolower($empCode).'@hr2.local';
 
                 $existing = DB::table('employees')
                     ->where('core_employee_id', $coreId)
@@ -89,13 +92,13 @@ class Hr2EmployeeReceiverController extends Controller
                 $record = [
                     'core_employee_id' => $coreId,
                     'employee_code' => $empCode,
-                    'first_name' => trim((string) $emp['first_name']),
-                    'last_name' => trim((string) $emp['last_name']),
+                    'first_name' => trim((string) ($emp['first_name'] ?? '')) ?: 'Staff',
+                    'last_name' => trim((string) ($emp['last_name'] ?? '')) ?: $empCode,
                     'email' => $email,
                     'department_id' => $departmentId,
                     'role_id' => $roleId,
-                    'position_title' => trim((string) $emp['position_title']),
-                    'hire_date' => Carbon::parse($emp['hire_date'])->toDateString(),
+                    'position_title' => $posTitle,
+                    'hire_date' => ! empty($emp['hire_date']) ? Carbon::parse($emp['hire_date'])->toDateString() : now()->toDateString(),
                     'employment_status' => strtolower(trim((string) $emp['employment_status'])),
                     'updated_at' => now(),
                 ];
@@ -167,6 +170,7 @@ class Hr2EmployeeReceiverController extends Controller
 
         return response()->json([
             'status' => 'ok',
+            'reference' => $batchId,
             'batch_id' => $batchId,
             'received' => count($items),
             'created' => $created,
