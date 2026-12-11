@@ -1,8 +1,8 @@
 <?php
 
 use App\Http\Controllers\Api\AdminSyncController;
-use App\Http\Controllers\Api\V1\Hr3AttendanceController;
-use App\Http\Middleware\VerifyHr3ReceiverToken;
+use App\Http\Controllers\Api\Hr2EmployeeReceiverController;
+use App\Http\Middleware\VerifyHr2ReceiverToken;
 use App\Http\Middleware\VerifySasApiKey;
 use Illuminate\Support\Facades\Route;
 
@@ -18,11 +18,5 @@ Route::prefix('v1/integrations/admin')
         Route::patch('/account-requests/{request_number}/reject', [AdminSyncController::class, 'rejectAccountRequest']);
     });
 
-Route::prefix('v1/hr3')
-    ->middleware([
-        VerifyHr3ReceiverToken::class,
-        'throttle:'.max(1, (int) config('services.hr3_receiver.requests_per_minute', 120)).',1',
-    ])
-    ->group(function () {
-        Route::post('/attendance', [Hr3AttendanceController::class, 'store']);
-    });
+Route::post('v1/hr3/employees', [Hr2EmployeeReceiverController::class, 'store'])
+    ->middleware([VerifyHr2ReceiverToken::class, 'throttle:60,1']);

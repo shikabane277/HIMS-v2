@@ -173,4 +173,13 @@ return [
         'base_url' => env('HIMS_SAS_BASE_URL', ''),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | HR2 (Workforce Management) Employee Master Receiver
+    |--------------------------------------------------------------------------
+    */
+    'hr2_receiver' => [
+        'token' => env('HR3_RECEIVER_TOKEN', ''),
+    ],
+
 ];

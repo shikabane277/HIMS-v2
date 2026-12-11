@@ -1,0 +1,231 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Support\AuditTrail;
+use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * Inbound receiver for HR2 (Workforce Management) employee master data reconciliation.
+ *
+ * Mounted at `POST /api/v1/hr3/employees` and authenticated via `Authorization: Bearer <HR3_RECEIVER_TOKEN>`.
+ */
+class Hr2EmployeeReceiverController extends Controller
+{
+    public function store(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'batch_id' => ['required', 'string', 'max:100'],
+            'schema_version' => ['required', 'integer', 'min:1'],
+            'source' => ['required', 'string', 'max:50'],
+            'sent_at' => ['nullable', 'date'],
+            'employees' => ['required', 'array', 'min:1', 'max:2000'],
+            'employees.*.core_employee_id' => ['required', 'string', 'max:64'],
+            'employees.*.employee_number' => ['required', 'string', 'max:30'],
+            'employees.*.work_email' => ['required', 'string', 'email', 'max:255'],
+            'employees.*.first_name' => ['required', 'string', 'max:100'],
+            'employees.*.middle_name' => ['nullable', 'string', 'max:100'],
+            'employees.*.last_name' => ['required', 'string', 'max:100'],
+            'employees.*.suffix' => ['nullable', 'string', 'max:30'],
+            'employees.*.department_code' => ['nullable', 'string', 'max:20'],
+            'employees.*.department_name' => ['required', 'string', 'max:150'],
+            'employees.*.position_code' => ['nullable', 'string', 'max:50'],
+            'employees.*.position_title' => ['required', 'string', 'max:200'],
+            'employees.*.supervisor_core_employee_id' => ['nullable', 'string', 'max:64'],
+            'employees.*.supervisor_employee_number' => ['nullable', 'string', 'max:30'],
+            'employees.*.employment_status' => ['required', 'string', 'max:20'],
+            'employees.*.hire_date' => ['required', 'date'],
+            'employees.*.contact_number' => ['nullable', 'string', 'max:40'],
+        ]);
+
+        $batchId = trim((string) $validated['batch_id']);
+
+        if (DB::table('hr2_employee_sync_batches')->where('batch_id', $batchId)->exists()) {
+            return response()->json([
+                'status' => 'duplicate',
+                'batch_id' => $batchId,
+                'message' => 'Batch already processed.',
+            ], 200);
+        }
+
+        $items = $validated['employees'];
+        $created = 0;
+        $updated = 0;
+
+        DB::transaction(function () use ($validated, $batchId, $items, &$created, &$updated) {
+            $supervisorLinks = [];
+
+            foreach ($items as $emp) {
+                $departmentId = $this->resolveOrCreateDepartment(
+                    $emp['department_code'] ?? null,
+                    $emp['department_name']
+                );
+                $roleId = $this->resolveOrCreateRole(
+                    $emp['position_code'] ?? null,
+                    $emp['position_title'],
+                    $departmentId
+                );
+
+                $coreId = trim((string) $emp['core_employee_id']);
+                $empCode = trim((string) $emp['employee_number']);
+                $email = strtolower(trim((string) $emp['work_email']));
+
+                $existing = DB::table('employees')
+                    ->where('core_employee_id', $coreId)
+                    ->orWhere('employee_code', $empCode)
+                    ->orWhere('email', $email)
+                    ->first();
+
+                $phoneEncrypted = ! empty($emp['contact_number'])
+                    ? Crypt::encryptString(trim((string) $emp['contact_number']))
+                    : null;
+
+                $record = [
+                    'core_employee_id' => $coreId,
+                    'employee_code' => $empCode,
+                    'first_name' => trim((string) $emp['first_name']),
+                    'last_name' => trim((string) $emp['last_name']),
+                    'email' => $email,
+                    'department_id' => $departmentId,
+                    'role_id' => $roleId,
+                    'position_title' => trim((string) $emp['position_title']),
+                    'hire_date' => Carbon::parse($emp['hire_date'])->toDateString(),
+                    'employment_status' => strtolower(trim((string) $emp['employment_status'])),
+                    'updated_at' => now(),
+                ];
+
+                if ($phoneEncrypted !== null) {
+                    $record['phone'] = $phoneEncrypted;
+                }
+
+                if ($existing) {
+                    $employeeUuid = $existing->employee_id;
+                    DB::table('employees')->where('employee_id', $employeeUuid)->update($record);
+                    $updated++;
+                } else {
+                    $employeeUuid = (string) Str::uuid();
+                    DB::table('employees')->insert(array_merge($record, [
+                        'employee_id' => $employeeUuid,
+                        'created_at' => now(),
+                    ]));
+                    $created++;
+                }
+
+                if (! empty($emp['supervisor_core_employee_id']) || ! empty($emp['supervisor_employee_number'])) {
+                    $supervisorLinks[] = [
+                        'employee_id' => $employeeUuid,
+                        'sup_core' => $emp['supervisor_core_employee_id'] ?? null,
+                        'sup_num' => $emp['supervisor_employee_number'] ?? null,
+                    ];
+                }
+            }
+
+            foreach ($supervisorLinks as $link) {
+                $supUuid = DB::table('employees')
+                    ->when(! empty($link['sup_core']), fn ($q) => $q->where('core_employee_id', trim((string) $link['sup_core'])))
+                    ->when(empty($link['sup_core']) && ! empty($link['sup_num']), fn ($q) => $q->where('employee_code', trim((string) $link['sup_num'])))
+                    ->value('employee_id');
+
+                if ($supUuid && $supUuid !== $link['employee_id']) {
+                    DB::table('employees')->where('employee_id', $link['employee_id'])->update([
+                        'supervisor_id' => $supUuid,
+                        'updated_at' => now(),
+                    ]);
+                    DB::table('employees')->where('employee_id', $supUuid)->update([
+                        'is_people_manager' => true,
+                        'updated_at' => now(),
+                    ]);
+                }
+            }
+
+            DB::table('hr2_employee_sync_batches')->insert([
+                'batch_id' => $batchId,
+                'source' => strtolower(trim((string) $validated['source'])),
+                'schema_version' => (int) $validated['schema_version'],
+                'sent_at' => ! empty($validated['sent_at']) ? Carbon::parse($validated['sent_at']) : null,
+                'received_count' => count($items),
+                'created_count' => $created,
+                'updated_count' => $updated,
+                'processed_at' => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        });
+
+        AuditTrail::record('hr2_employee_batch_received', 'employees', $batchId, afterState: [
+            'source' => $validated['source'],
+            'received' => count($items),
+            'created' => $created,
+            'updated' => $updated,
+        ]);
+
+        return response()->json([
+            'status' => 'ok',
+            'batch_id' => $batchId,
+            'received' => count($items),
+            'created' => $created,
+            'updated' => $updated,
+        ], 200);
+    }
+
+    private function resolveOrCreateDepartment(?string $code, string $name): string
+    {
+        $cleanName = trim($name);
+        $cleanCode = $code !== null ? strtoupper(trim($code)) : null;
+
+        $existing = DB::table('departments')
+            ->when($cleanCode, fn ($q) => $q->where('department_code', $cleanCode))
+            ->orWhere('name', $cleanName)
+            ->value('department_id');
+
+        if ($existing) {
+            return (string) $existing;
+        }
+
+        $deptId = (string) Str::uuid();
+        DB::table('departments')->insert([
+            'department_id' => $deptId,
+            'name' => $cleanName,
+            'department_code' => $cleanCode ? Str::limit($cleanCode, 20, '') : null,
+            'is_clinical' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return $deptId;
+    }
+
+    private function resolveOrCreateRole(?string $code, string $title, string $departmentId): string
+    {
+        $cleanTitle = trim($title);
+        $slug = Str::limit(Str::slug($code ?: $cleanTitle), 50, '') ?: 'role-'.Str::lower(Str::random(6));
+
+        $existing = DB::table('roles')
+            ->where('role_slug', $slug)
+            ->orWhere('role_name', $cleanTitle)
+            ->value('role_id');
+
+        if ($existing) {
+            return (string) $existing;
+        }
+
+        $roleId = (string) Str::uuid();
+        DB::table('roles')->insert([
+            'role_id' => $roleId,
+            'role_name' => Str::limit($cleanTitle, 100, ''),
+            'role_slug' => $slug,
+            'department_id' => $departmentId,
+            'is_clinical' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return $roleId;
+    }
+}
