@@ -110,6 +110,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
             });
             Route::get('/{id}', [PerformanceController::class, 'showCycle'])->name('show');
         });
+        Route::post('/payroll/sync', [PerformanceController::class, 'syncPayrollRatings'])
+            ->middleware('role:admin,hr_manager')
+            ->name('payroll.sync');
 
         Route::prefix('kpis')->name('kpis.')->middleware('role:admin,hr_manager')->group(function () {
             Route::get('/', [PerformanceController::class, 'kpiIndex'])->name('index');

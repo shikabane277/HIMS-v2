@@ -92,6 +92,27 @@
                             {{ $review->overall_score ? number_format($review->overall_score,2).'/5.00' : '—' }}
                         </td>
                     </tr>
+                    @php $payrollSyncStatus = $review->payroll_sync_status ?? 'not_sent'; @endphp
+                    @if($review->status === ReviewStatus::FINISHED || $payrollSyncStatus !== 'not_sent')
+                    <tr style="border-top:1px solid var(--hims-border)">
+                        <td style="padding:9px 0;color:#6b7280">Payroll Sync</td>
+                        <td style="padding:9px 0">
+                            @if($payrollSyncStatus === 'sent')
+                                <span class="hims-badge green">{{ ($review->payroll_last_payload_status ?? 'final') === 'cancelled' ? 'Cancelled in Payroll' : 'Sent' }}</span>
+                                @if($review->payroll_synced_at)
+                                    <div style="font-size:11px;color:#6b7280;margin-top:2px">{{ \Illuminate\Support\Carbon::parse($review->payroll_synced_at)->format('d M Y H:i') }}</div>
+                                @endif
+                            @elseif($payrollSyncStatus === 'failed')
+                                <span class="hims-badge red">Not Sent (Failed)</span>
+                                @if($review->payroll_sync_error)
+                                    <div style="font-size:11px;color:#b91c1c;margin-top:3px;line-height:1.4">{{ $review->payroll_sync_error }}</div>
+                                @endif
+                            @else
+                                <span class="hims-badge gray">Not Sent</span>
+                            @endif
+                        </td>
+                    </tr>
+                    @endif
                 </table>
                 @if($review->supervisor_rating || $review->overall_score)
                 <div style="font-size:11px;color:#6b7280;margin-top:10px;line-height:1.5">

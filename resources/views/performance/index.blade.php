@@ -11,7 +11,20 @@
         <h2 style="font-size:20px;font-weight:700;margin:0">Review Cycles</h2>
         <p style="color:#6b7280;font-size:13px;margin:4px 0 0">Manage employee evaluation cycles and appraisal forms.</p>
     </div>
-    <div class="d-flex gap-2">
+    <div class="d-flex gap-2" style="flex-wrap:wrap">
+        @if(auth()->user()?->hasRole('admin', 'hr_manager'))
+            <form method="POST" action="{{ route('performance.payroll.sync') }}" style="display:inline">
+                @csrf
+                <button type="submit" class="btn-hims btn-hims-outline" title="Push unsent or failed final ratings from the last two rating periods to Payroll">
+                    <i class="bi bi-cloud-arrow-up"></i> Sync to Payroll
+                    @if(($payrollStats['pending'] ?? 0) > 0)
+                        <span class="hims-badge {{ ($payrollStats['failed'] ?? 0) > 0 ? 'red' : 'yellow' }}" style="margin-left:4px">
+                            {{ $payrollStats['pending'] }}
+                        </span>
+                    @endif
+                </button>
+            </form>
+        @endif
         @can('manage-review-cycles')
             <a href="{{ route('performance.kpis.index') }}" class="btn-hims btn-hims-outline">
                 <i class="bi bi-card-checklist"></i> KPI Library

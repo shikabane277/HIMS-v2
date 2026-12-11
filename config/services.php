@@ -131,4 +131,19 @@ return [
         'timeout' => (int) env('HR2_API_TIMEOUT', 30),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Payroll & Benefits Integration (payroll.djnrmhs.com)
+    |--------------------------------------------------------------------------
+    |
+    | Outbound feed pushing final SPMS/IPCR performance ratings from HR3
+    | to Payroll. Leave token blank to disable outbound pushes locally.
+    |
+    */
+    'payroll' => [
+        'base_url' => env('PAYROLL_API_BASE_URL', ''),
+        'token' => env('PAYROLL_HR3_TOKEN', ''),
+        'timeout' => (int) env('PAYROLL_API_TIMEOUT', 30),
+    ],
+
 ];

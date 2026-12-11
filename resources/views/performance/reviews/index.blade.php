@@ -40,6 +40,16 @@
                     <td data-label="Type"><span class="hims-badge gray">{{ ucfirst($r->review_type ?? 'standard') }}</span></td>
                     <td data-label="Status">
                         <span class="hims-badge {{ ReviewStatus::badgeClass($r->effective_status) }}">{{ ReviewStatus::label($r->effective_status) }}</span>
+                        @php $pStatus = $r->payroll_sync_status ?? 'not_sent'; @endphp
+                        @if($r->status === ReviewStatus::FINISHED || $pStatus !== 'not_sent')
+                            @if($pStatus === 'sent' && ($r->payroll_last_payload_status ?? 'final') === 'final')
+                                <span class="hims-badge green" style="margin-left:4px" title="Sent to Payroll">Payroll: Sent</span>
+                            @elseif($pStatus === 'failed')
+                                <span class="hims-badge red" style="margin-left:4px" title="{{ $r->payroll_sync_error ?? 'Payroll sync failed' }}">Payroll: Not Sent (Failed)</span>
+                            @elseif($r->status === ReviewStatus::FINISHED && $r->overall_score !== null)
+                                <span class="hims-badge gray" style="margin-left:4px">Payroll: Not Sent</span>
+                            @endif
+                        @endif
                         @if($r->is_exception_review)
                         <span class="hims-badge yellow" style="margin-left:4px" title="{{ $r->exception_reason }}">
                             <i class="bi bi-shield-exclamation"></i> {{ str_replace('_',' ',$r->exception_basis) }}

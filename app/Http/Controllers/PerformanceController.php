@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\PayrollRatingSyncService;
 use App\Services\PerformanceService;
 use App\Support\AuditTrail;
 use App\Support\CycleStatus;
@@ -13,9 +14,12 @@ use Illuminate\Support\Str;
 
 class PerformanceController extends Controller
 {
-    public function __construct(private ?PerformanceService $performanceService = null)
-    {
+    public function __construct(
+        private ?PerformanceService $performanceService = null,
+        private ?PayrollRatingSyncService $payrollSync = null,
+    ) {
         $this->performanceService ??= app(PerformanceService::class);
+        $this->payrollSync ??= app(PayrollRatingSyncService::class);
     }
 
     /* ── REVIEW AUTHORITY ──────────────────────────────────────────────
@@ -144,9 +148,26 @@ class PerformanceController extends Controller
         $cycleTrendReviews = $trendCycles->pluck('reviews_count')->map(fn ($v) => (int) $v)->toArray();
         $cycleTrendAvgScores = $trendCycles->pluck('avg_score')->map(fn ($v) => (float) ($v ?? 0))->toArray();
 
+        $payrollStats = [
+            'configured' => $this->payrollSync->isConfigured(),
+            'pending' => DB::table('performance_reviews')
+                ->where('status', ReviewStatus::FINISHED)
+                ->whereNotNull('overall_score')
+                ->whereIn('payroll_sync_status', [PayrollRatingSyncService::SYNC_NOT_SENT, PayrollRatingSyncService::SYNC_FAILED])
+                ->count(),
+            'failed' => DB::table('performance_reviews')
+                ->where('payroll_sync_status', PayrollRatingSyncService::SYNC_FAILED)
+                ->count(),
+            'sent' => DB::table('performance_reviews')
+                ->where('payroll_sync_status', PayrollRatingSyncService::SYNC_SENT)
+                ->where('payroll_last_payload_status', 'final')
+                ->count(),
+        ];
+
         return view('performance.index', compact(
             'stats', 'cycles', 'reviews', 'ratingTiers',
-            'cycleTrendLabels', 'cycleTrendReviews', 'cycleTrendAvgScores'
+            'cycleTrendLabels', 'cycleTrendReviews', 'cycleTrendAvgScores',
+            'payrollStats'
         ));
     }
 
@@ -701,6 +722,10 @@ class PerformanceController extends Controller
             'status' => 'required|in:'.implode(',', ReviewStatus::SETTABLE),
         ]);
 
+        $wasPreviouslySentFinal = ($review->payroll_sync_status ?? null) === PayrollRatingSyncService::SYNC_SENT
+            && ($review->payroll_last_payload_status ?? null) === 'final';
+        $wasFailedSync = ($review->payroll_sync_status ?? null) === PayrollRatingSyncService::SYNC_FAILED;
+
         DB::transaction(function () use ($request, $id) {
             $before = $this->scoreAuditState($id);
 
@@ -755,11 +780,50 @@ class PerformanceController extends Controller
             );
         });
 
-        $message = $request->input('status') === ReviewStatus::FINISHED
+        $newStatus = $request->input('status');
+        $syncWarning = null;
+
+        if ($newStatus === ReviewStatus::FINISHED) {
+            $hasScore = DB::table('performance_reviews')->where('review_id', $id)->value('overall_score') !== null;
+            if ($hasScore) {
+                $syncResult = $this->payrollSync->syncReview($id, cancelled: false);
+                if (! $syncResult['success']) {
+                    $syncWarning = 'Scores saved, but Payroll sync failed: '.$syncResult['message'];
+                }
+            }
+        } elseif ($wasPreviouslySentFinal) {
+            $syncResult = $this->payrollSync->syncReview($id, cancelled: true);
+            if (! $syncResult['success']) {
+                $syncWarning = 'Review reopened as draft, but Payroll cancellation failed: '.$syncResult['message'];
+            }
+        } elseif ($wasFailedSync) {
+            DB::table('performance_reviews')->where('review_id', $id)->update([
+                'payroll_sync_status' => PayrollRatingSyncService::SYNC_NOT_SENT,
+                'payroll_sync_error' => null,
+            ]);
+        }
+
+        $message = $newStatus === ReviewStatus::FINISHED
             ? 'Review marked as finished. You can still edit it until the cycle ends.'
             : 'Draft saved.';
 
-        return redirect()->route('performance.show', $id)->with('success', $message);
+        $redirect = redirect()->route('performance.show', $id)->with('success', $message);
+
+        return $syncWarning ? $redirect->with('warning', $syncWarning) : $redirect;
+    }
+
+    /**
+     * Push unsent/failed (or all recent) final performance ratings to Payroll.
+     */
+    public function syncPayrollRatings(Request $request)
+    {
+        $forceResend = $request->boolean('force');
+        $lastPeriods = $request->boolean('all_periods') ? null : 2;
+
+        $result = $this->payrollSync->syncPendingBatch($forceResend, $lastPeriods);
+
+        return redirect()->route('performance.index')
+            ->with($result['success'] ? 'success' : 'error', $result['message']);
     }
 
     /** The reviewer-controlled portion of a review, kept as one audit payload. */
