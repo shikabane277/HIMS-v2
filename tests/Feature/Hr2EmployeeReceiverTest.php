@@ -155,4 +155,37 @@ class Hr2EmployeeReceiverTest extends TestCase
         $this->assertSame(2, DB::table('employees')->count());
         $this->assertSame(1, DB::table('hr2_employee_sync_batches')->where('batch_id', $batchId)->count());
     }
+
+    public function test_integer_ids_and_uppercase_status_are_normalized_without_422(): void
+    {
+        $batchId = (string) Str::uuid();
+        $this->withToken($this->token)
+            ->postJson('/api/v1/hr3/employees', [
+                'batch_id' => $batchId,
+                'schema_version' => 1,
+                'source' => 'hr2',
+                'employees' => [
+                    [
+                        'core_employee_id' => 101,
+                        'employee_number' => 20260101,
+                        'first_name' => 'Int',
+                        'last_name' => 'Test',
+                        'employment_status' => 'On-Leave',
+                        'contact_number' => 9171234567,
+                    ],
+                ],
+            ])
+            ->assertOk()
+            ->assertJson([
+                'status' => 'ok',
+                'batch_id' => $batchId,
+                'created' => 1,
+            ]);
+
+        $this->assertDatabaseHas('employees', [
+            'core_employee_id' => '101',
+            'employee_code' => '20260101',
+            'employment_status' => 'on_leave',
+        ]);
+    }
 }

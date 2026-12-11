@@ -24,9 +24,30 @@ class Hr2EmployeeReceiverController extends Controller
     public function store(Request $request): JsonResponse
     {
         $raw = $request->all();
+        foreach (['batch_id', 'source', 'sent_at'] as $topKey) {
+            if (isset($raw[$topKey]) && is_scalar($raw[$topKey])) {
+                $raw[$topKey] = (string) $raw[$topKey];
+            }
+        }
+
         if (isset($raw['employees']) && is_array($raw['employees'])) {
+            $stringKeys = [
+                'core_employee_id', 'employee_number', 'work_email', 'first_name',
+                'middle_name', 'last_name', 'suffix', 'department_code', 'department_name',
+                'position_code', 'position_title', 'supervisor_core_employee_id',
+                'supervisor_employee_number', 'contact_number', 'hire_date',
+            ];
             foreach ($raw['employees'] as $idx => $emp) {
-                if (is_array($emp) && isset($emp['employment_status'])) {
+                if (! is_array($emp)) {
+                    continue;
+                }
+                foreach ($stringKeys as $k) {
+                    if (array_key_exists($k, $emp) && is_scalar($emp[$k])) {
+                        $val = trim((string) $emp[$k]);
+                        $raw['employees'][$idx][$k] = $val === '' ? null : $val;
+                    }
+                }
+                if (isset($emp['employment_status']) && is_scalar($emp['employment_status'])) {
                     $normalized = strtolower(trim((string) $emp['employment_status']));
                     $normalized = str_replace([' ', '-'], '_', $normalized);
                     $raw['employees'][$idx]['employment_status'] = $normalized;
@@ -36,9 +57,9 @@ class Hr2EmployeeReceiverController extends Controller
 
         $validator = Validator::make($raw, [
             'batch_id' => ['required', 'string', 'max:100'],
-            'schema_version' => ['required', 'integer', 'min:1'],
-            'source' => ['required', 'string', 'max:50'],
-            'sent_at' => ['required', 'date'],
+            'schema_version' => ['nullable', 'numeric', 'min:1'],
+            'source' => ['nullable', 'string', 'max:50'],
+            'sent_at' => ['nullable', 'string', 'max:64'],
             'employees' => ['present', 'array', 'max:2000'],
             'employees.*.core_employee_id' => ['required', 'string', 'max:64'],
             'employees.*.employee_number' => ['required', 'string', 'max:64'],
@@ -54,14 +75,19 @@ class Hr2EmployeeReceiverController extends Controller
             'employees.*.supervisor_core_employee_id' => ['nullable', 'string', 'max:64'],
             'employees.*.supervisor_employee_number' => ['nullable', 'string', 'max:64'],
             'employees.*.employment_status' => ['required', 'string', Rule::in(['active', 'inactive', 'on_leave', 'terminated'])],
-            'employees.*.hire_date' => ['nullable', 'date'],
+            'employees.*.hire_date' => ['nullable', 'string', 'max:64'],
             'employees.*.contact_number' => ['nullable', 'string', 'max:100'],
         ]);
 
         if ($validator->fails()) {
+            $errors = $validator->errors()->toArray();
+            error_log('HR2_EMPLOYEE_PUSH_422: '.json_encode([
+                'batch_id' => $raw['batch_id'] ?? null,
+                'errors' => $errors,
+            ]));
             Log::warning('HR2 employee push validation failed', [
                 'batch_id' => $raw['batch_id'] ?? null,
-                'errors' => $validator->errors()->toArray(),
+                'errors' => $errors,
             ]);
 
             return response()->json([
@@ -119,6 +145,14 @@ class Hr2EmployeeReceiverController extends Controller
                     ? Crypt::encryptString(trim((string) $emp['contact_number']))
                     : null;
 
+                $hireDate = now()->toDateString();
+                if (! empty($emp['hire_date'])) {
+                    try {
+                        $hireDate = Carbon::parse($emp['hire_date'])->toDateString();
+                    } catch (\Throwable) {
+                    }
+                }
+
                 $record = [
                     'core_employee_id' => $coreId,
                     'employee_code' => $empCode,
@@ -128,7 +162,7 @@ class Hr2EmployeeReceiverController extends Controller
                     'department_id' => $departmentId,
                     'role_id' => $roleId,
                     'position_title' => $posTitle,
-                    'hire_date' => ! empty($emp['hire_date']) ? Carbon::parse($emp['hire_date'])->toDateString() : now()->toDateString(),
+                    'hire_date' => $hireDate,
                     'employment_status' => strtolower(trim((string) $emp['employment_status'])),
                     'updated_at' => now(),
                 ];
@@ -177,11 +211,19 @@ class Hr2EmployeeReceiverController extends Controller
                 }
             }
 
+            $sentAt = null;
+            if (! empty($validated['sent_at'])) {
+                try {
+                    $sentAt = Carbon::parse($validated['sent_at']);
+                } catch (\Throwable) {
+                }
+            }
+
             DB::table('hr2_employee_sync_batches')->insert([
                 'batch_id' => $batchId,
-                'source' => strtolower(trim((string) $validated['source'])),
-                'schema_version' => (int) $validated['schema_version'],
-                'sent_at' => ! empty($validated['sent_at']) ? Carbon::parse($validated['sent_at']) : null,
+                'source' => strtolower(trim((string) ($validated['source'] ?? 'hr2'))),
+                'schema_version' => (int) ($validated['schema_version'] ?? 1),
+                'sent_at' => $sentAt,
                 'received_count' => count($items),
                 'created_count' => $created,
                 'updated_count' => $updated,
@@ -192,7 +234,7 @@ class Hr2EmployeeReceiverController extends Controller
         });
 
         AuditTrail::record('hr2_employee_batch_received', 'employees', $batchId, afterState: [
-            'source' => $validated['source'],
+            'source' => $validated['source'] ?? 'hr2',
             'received' => count($items),
             'created' => $created,
             'updated' => $updated,
