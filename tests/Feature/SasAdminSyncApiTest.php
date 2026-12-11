@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -205,5 +206,124 @@ class SasAdminSyncApiTest extends TestCase
             'rejection_reason' => 'Duplicate request',
         ]);
     }
-}
 
+    public function test_hr3_created_account_requires_sas_permission_before_login_and_updates_users_table(): void
+    {
+        config(['services.hims_sas.base_url' => 'https://sas.example.org/api/v1/integrations/hr3']);
+        Http::fake([
+            'https://sas.example.org/*' => Http::response(['status' => 'received'], 201),
+        ]);
+
+        // HR3 admin creates a new account — SAS must be notified and account stays locked until approved
+        $this->actingAs($this->adminUser)
+            ->post(route('users.store'), [
+                'name' => 'Awaiting Staff',
+                'email' => 'awaiting@hospital.test',
+                'role' => 'staff',
+                'password' => 'SecretPass123!',
+                'password_confirmation' => 'SecretPass123!',
+            ])
+            ->assertRedirect(route('users.index'))
+            ->assertSessionHas('success');
+
+        $created = User::where('email', 'awaiting@hospital.test')->firstOrFail();
+        $this->assertSame('pending', $created->sas_approval_status);
+        $this->assertFalse((bool) $created->is_active);
+
+        $requestNumber = 'REQ-HR3-'.$created->id;
+        $this->assertDatabaseHas('account_requests', [
+            'request_number' => $requestNumber,
+            'user_id' => $created->id,
+            'status' => 'pending',
+        ]);
+
+        Http::assertSent(fn ($req) => $req->url() === 'https://sas.example.org/api/v1/integrations/hr3/account-requests'
+            && $req['request_number'] === $requestNumber
+            && $req['email'] === 'awaiting@hospital.test');
+
+        // Login is blocked while pending SAS approval
+        auth()->logout();
+        $this->post(route('login'), [
+            'email' => 'awaiting@hospital.test',
+            'password' => 'SecretPass123!',
+        ])->assertSessionHasErrors('email');
+
+        // HR3 admin cannot bypass SAS approval using local toggle-active
+        $this->actingAs($this->adminUser)
+            ->post(route('users.toggle-active', $created->id))
+            ->assertSessionHas('error');
+        $this->assertFalse((bool) $created->fresh()->is_active);
+
+        // Users & Access table shows Pending SAS Approval / Awaiting SAS
+        $this->actingAs($this->adminUser)
+            ->get(route('users.index'))
+            ->assertOk()
+            ->assertSee('Admin System')
+            ->assertSee('Pending SAS Approval')
+            ->assertSee('Awaiting SAS')
+            ->assertSee('Not Linked');
+
+        // HIMS SAS approves the request and links its sas_user_id
+        $this->withHeaders(['X-API-Key' => $this->apiKey])
+            ->patchJson('/api/v1/integrations/admin/account-requests/'.$requestNumber.'/approve', [
+                'sas_user_id' => 'sas-linked-900',
+            ])
+            ->assertOk()
+            ->assertJsonPath('status', 'approved')
+            ->assertJsonPath('data.sas_user_id', 'sas-linked-900');
+
+        $this->assertSame('approved', $created->fresh()->sas_approval_status);
+        $this->assertTrue((bool) $created->fresh()->is_active);
+        $this->assertSame('sas-linked-900', $created->fresh()->sas_user_id);
+
+        // Now login succeeds (reaches 2FA challenge) and Users & Access shows Linked
+        auth()->logout();
+        $this->post(route('login'), [
+            'email' => 'awaiting@hospital.test',
+            'password' => 'SecretPass123!',
+        ])->assertRedirect(route('two-factor.show'));
+
+        $this->actingAs($this->adminUser)
+            ->get(route('users.index'))
+            ->assertOk()
+            ->assertSee('Linked')
+            ->assertSee('sas-linked-900');
+    }
+
+    public function test_rejected_sas_account_request_blocks_login_and_shows_rejected_status(): void
+    {
+        $this->actingAs($this->adminUser)
+            ->post(route('users.store'), [
+                'name' => 'Rejected User',
+                'email' => 'rejected@hospital.test',
+                'role' => 'staff',
+                'password' => 'SecretPass123!',
+                'password_confirmation' => 'SecretPass123!',
+            ])
+            ->assertRedirect(route('users.index'));
+
+        $created = User::where('email', 'rejected@hospital.test')->firstOrFail();
+        $requestNumber = 'REQ-HR3-'.$created->id;
+
+        $this->withHeaders(['X-API-Key' => $this->apiKey])
+            ->patchJson('/api/v1/integrations/admin/account-requests/'.$requestNumber.'/reject', [
+                'reason' => 'Not authorized',
+            ])
+            ->assertOk()
+            ->assertJsonPath('status', 'rejected');
+
+        $this->assertSame('rejected', $created->fresh()->sas_approval_status);
+        $this->assertFalse((bool) $created->fresh()->is_active);
+
+        auth()->logout();
+        $this->post(route('login'), [
+            'email' => 'rejected@hospital.test',
+            'password' => 'SecretPass123!',
+        ])->assertSessionHasErrors('email');
+
+        $this->actingAs($this->adminUser)
+            ->get(route('users.index'))
+            ->assertOk()
+            ->assertSee('Rejected by SAS');
+    }
+}

@@ -14,6 +14,7 @@ Route::prefix('v1/integrations/admin')
         Route::patch('/users/{external_id}', [AdminSyncController::class, 'update']);
 
         Route::get('/account-requests', [AdminSyncController::class, 'accountRequests']);
+        Route::patch('/account-requests/{request_number}/approve', [AdminSyncController::class, 'approveAccountRequest']);
         Route::patch('/account-requests/{request_number}/reject', [AdminSyncController::class, 'rejectAccountRequest']);
     });
 
@@ -25,4 +26,3 @@ Route::prefix('v1/hr3')
     ->group(function () {
         Route::post('/attendance', [Hr3AttendanceController::class, 'store']);
     });
-

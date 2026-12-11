@@ -72,6 +72,18 @@ class LoginRequest extends FormRequest
             ]);
         }
 
+        $sasStatus = $user->sas_approval_status ?? 'approved';
+        if ($sasStatus === 'pending') {
+            throw ValidationException::withMessages([
+                'email' => 'This account is awaiting approval from the HIMS Admin System (SAS) before it can be used.',
+            ]);
+        }
+        if ($sasStatus === 'rejected') {
+            throw ValidationException::withMessages([
+                'email' => 'This account creation request was rejected by the HIMS Admin System (SAS).',
+            ]);
+        }
+
         // Password is correct — check if account is deactivated.
         if (isset($user->is_active) && ! $user->is_active) {
             throw ValidationException::withMessages([

@@ -12,6 +12,9 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -125,12 +128,17 @@ class UserController extends Controller
                 'access_expires_at' => $request->filled('access_expires_at') ? Carbon::parse($request->access_expires_at)->endOfDay() : null,
                 'employee_id' => $employeeId,
                 'email_verified_at' => now(),
+                'is_active' => false,
+                'sas_approval_status' => 'pending',
             ]);
+
+            $this->recordAndNotifySasAccountRequest($user);
 
             AuditTrail::record('create_user', 'users', (string) $user->id, afterState: [
                 'name' => $user->name,
                 'email' => $user->email,
                 'role' => $user->role,
+                'sas_approval_status' => 'pending',
                 'access_expires_at' => optional($user->access_expires_at)->toDateString(),
             ]);
         } catch (QueryException $e) {
@@ -183,13 +191,15 @@ class UserController extends Controller
         if ($request->wantsJson() || $request->ajax()) {
             return response()->json([
                 'success' => true,
-                'message' => "User \"{$user->name}\" created successfully.",
+                'message' => "User \"{$user->name}\" created and sent to HIMS Admin System (SAS) for approval before it can log in.",
                 'user' => [
                     'id' => $user->id,
                     'name' => $user->name,
                     'email' => $user->email,
                     'role' => $user->role,
-                    'is_active' => (bool) ($user->is_active ?? true),
+                    'is_active' => (bool) $user->is_active,
+                    'sas_approval_status' => $user->sas_approval_status,
+                    'sas_user_id' => $user->sas_user_id,
                     'employee_id' => $user->employee_id,
                 ],
                 'stats' => [
@@ -201,7 +211,7 @@ class UserController extends Controller
             ]);
         }
 
-        return redirect()->route('users.index')->with('success', "User \"{$request->name}\" created successfully.");
+        return redirect()->route('users.index')->with('success', "User \"{$request->name}\" created and sent to HIMS Admin System (SAS) for approval before it can log in.");
     }
 
     public function edit(User $user)
@@ -397,6 +407,9 @@ class UserController extends Controller
         }
 
         $newStatus = ! (bool) ($user->is_active ?? true);
+        if ($newStatus && ($user->sas_approval_status ?? 'approved') !== 'approved') {
+            return back()->with('error', 'This account cannot be activated until it is approved by the HIMS Admin System (SAS).');
+        }
         $user->is_active = $newStatus;
         $user->save();
 
@@ -417,5 +430,65 @@ class UserController extends Controller
     private function adminCount(): int
     {
         return User::whereIn('role', Roles::ADMIN_ALIASES)->where('is_active', true)->count();
+    }
+
+    private function recordAndNotifySasAccountRequest(User $user): void
+    {
+        $employeeCode = null;
+        $departmentName = null;
+
+        if ($user->employee_id && Schema::hasTable('employees')) {
+            $emp = DB::table('employees as e')
+                ->leftJoin('departments as d', 'e.department_id', '=', 'd.department_id')
+                ->where('e.employee_id', $user->employee_id)
+                ->select('e.employee_code', 'd.name as department_name')
+                ->first();
+            $employeeCode = $emp->employee_code ?? null;
+            $departmentName = $emp->department_name ?? null;
+        }
+
+        $requestNumber = 'REQ-HR3-'.$user->id;
+        if (Schema::hasTable('account_requests')) {
+            DB::table('account_requests')->updateOrInsert(
+                ['request_number' => $requestNumber],
+                [
+                    'user_id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'employee_id' => $employeeCode ?? $user->employee_id,
+                    'department' => $departmentName,
+                    'requested_role' => $user->role === Roles::ADMIN ? 'administrator' : $user->role,
+                    'status' => 'pending',
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]
+            );
+        }
+
+        $baseUrl = trim((string) config('services.hims_sas.base_url', ''));
+        $apiKey = trim((string) config('services.hims_sas.api_key', ''));
+        if ($baseUrl !== '' && $apiKey !== '') {
+            try {
+                Http::withHeaders(['X-API-Key' => $apiKey])
+                    ->acceptJson()
+                    ->asJson()
+                    ->timeout(5)
+                    ->post(rtrim($baseUrl, '/').'/account-requests', [
+                        'request_number' => $requestNumber,
+                        'external_id' => (string) $user->id,
+                        'name' => $user->name,
+                        'email' => $user->email,
+                        'employee_id' => $employeeCode ?? $user->employee_id,
+                        'department' => $departmentName,
+                        'role' => $user->role === Roles::ADMIN ? 'administrator' : $user->role,
+                        'status' => 'pending',
+                    ]);
+            } catch (\Throwable $e) {
+                Log::warning('Failed to notify HIMS SAS of new HR3 account request', [
+                    'request_number' => $requestNumber,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
     }
 }

@@ -170,6 +170,7 @@ return [
     */
     'hims_sas' => [
         'api_key' => env('HIMS_SAS_API_KEY', ''),
+        'base_url' => env('HIMS_SAS_BASE_URL', ''),
     ],
 
 ];

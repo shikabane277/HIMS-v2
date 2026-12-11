@@ -21,8 +21,15 @@
         </span>
     </td>
     <td data-label="Status">
-        @php $acct = \App\Support\AccountStatus::of($user); @endphp
-        @if(!($user->is_active ?? true))
+        @php
+            $acct = \App\Support\AccountStatus::of($user);
+            $sasApproval = $user->sas_approval_status ?? 'approved';
+        @endphp
+        @if($sasApproval === 'pending')
+            <span class="hims-badge yellow" title="Created in HR3; waiting for HIMS Admin System (SAS) approval before login"><i class="bi bi-hourglass-split"></i> Pending SAS Approval</span>
+        @elseif($sasApproval === 'rejected')
+            <span class="hims-badge red" title="Rejected by HIMS Admin System (SAS)"><i class="bi bi-x-octagon-fill"></i> Rejected by SAS</span>
+        @elseif(!($user->is_active ?? true))
             <span class="hims-badge red"><i class="bi bi-person-x-fill"></i> Deactivated</span>
         @elseif($acct['key'] === 'expired')
             <span class="hims-badge gray" title="{{ $acct['detail'] }}"><i class="bi bi-calendar-x"></i> Access ended</span>
@@ -33,6 +40,18 @@
             @if(! empty($user->access_expires_at))
                 <div style="font-size:11px;color:#6b7280;margin-top:2px">until {{ \Carbon\Carbon::parse($user->access_expires_at)->format('M j, Y') }}</div>
             @endif
+        @endif
+    </td>
+    <td data-label="Admin System">
+        @if(! empty($user->sas_user_id))
+            <span class="hims-badge green" title="SAS ID: {{ $user->sas_user_id }}"><i class="bi bi-link-45deg"></i> Linked</span>
+            <div style="font-size:11px;color:#6b7280;margin-top:2px;font-family:monospace">{{ \Illuminate\Support\Str::limit($user->sas_user_id, 18) }}</div>
+        @elseif($sasApproval === 'pending')
+            <span class="hims-badge yellow"><i class="bi bi-hourglass-split"></i> Awaiting SAS</span>
+        @elseif($sasApproval === 'rejected')
+            <span class="hims-badge red"><i class="bi bi-x-circle"></i> Rejected</span>
+        @else
+            <span class="hims-badge gray">Not Linked</span>
         @endif
     </td>
     <td data-label="Linked Employee" style="font-size:13px;color:#6b7280">{{ $user->employee_id ? '✓ Linked' : '—' }}</td>
@@ -69,7 +88,7 @@
 </tr>
 @empty
 <tr>
-    <td colspan="6" class="text-center" style="padding:40px;color:#9ca3af">
+    <td colspan="7" class="text-center" style="padding:40px;color:#9ca3af">
         <i class="bi bi-people" style="font-size:32px;display:block;margin-bottom:8px"></i>
         No system users found.
     </td>

@@ -105,9 +105,22 @@ class AdminSyncController extends Controller
             if ($existing->sas_user_id === null) {
                 $updates['sas_user_id'] = $sasUserId;
             }
+            if (($existing->sas_approval_status ?? 'approved') !== 'approved') {
+                $updates['sas_approval_status'] = 'approved';
+                $updates['is_active'] = true;
+            }
             if ($updates !== []) {
                 $existing->update($updates);
             }
+
+            DB::table('account_requests')
+                ->where('user_id', $existing->id)
+                ->where('status', 'pending')
+                ->update([
+                    'status' => 'approved',
+                    'reviewed_at' => now(),
+                    'updated_at' => now(),
+                ]);
 
             $formatted = $this->formatUserModel($existing->fresh());
 
@@ -120,6 +133,7 @@ class AdminSyncController extends Controller
 
         $user = User::create([
             'sas_user_id' => $sasUserId,
+            'sas_approval_status' => 'approved',
             'name' => trim($validated['name']),
             'email' => $email,
             'password' => Hash::make(Str::password(24)),
@@ -205,8 +219,18 @@ class AdminSyncController extends Controller
             $active = $validated['status'] === 'active';
             $updates['is_active'] = $active;
             if ($active) {
+                $updates['sas_approval_status'] = 'approved';
                 $updates['locked_until'] = null;
                 $updates['failed_login_attempts'] = 0;
+
+                DB::table('account_requests')
+                    ->where('user_id', $user->id)
+                    ->where('status', 'pending')
+                    ->update([
+                        'status' => 'approved',
+                        'reviewed_at' => now(),
+                        'updated_at' => now(),
+                    ]);
             }
         }
 
@@ -241,6 +265,56 @@ class AdminSyncController extends Controller
     }
 
     /**
+     * Approve a pending account request by request_number, granting permission for login.
+     */
+    public function approveAccountRequest(Request $request, string $requestNumber): JsonResponse
+    {
+        $validated = $request->validate([
+            'sas_user_id' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $row = DB::table('account_requests')->where('request_number', $requestNumber)->first();
+        if (! $row) {
+            return response()->json(['message' => 'Account request not found.'], 404);
+        }
+
+        DB::table('account_requests')
+            ->where('request_number', $requestNumber)
+            ->update([
+                'status' => 'approved',
+                'reviewed_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+        $user = $row->user_id
+            ? User::find($row->user_id)
+            : User::where('email', $row->email)->first();
+
+        if ($user) {
+            $updates = [
+                'sas_approval_status' => 'approved',
+                'is_active' => true,
+            ];
+            if (! empty($validated['sas_user_id'])) {
+                $updates['sas_user_id'] = trim($validated['sas_user_id']);
+            }
+            $user->forceFill($updates)->save();
+        }
+
+        AuditTrail::record('sas_account_request_approved', 'account_requests', $requestNumber, afterState: [
+            'status' => 'approved',
+            'user_id' => $user?->id,
+        ]);
+
+        return response()->json([
+            'request_number' => $requestNumber,
+            'external_id' => $user ? (string) $user->id : null,
+            'status' => 'approved',
+            'data' => $user ? $this->formatUserModel($user->fresh()) : null,
+        ]);
+    }
+
+    /**
      * Reject a pending staff account request by request_number.
      */
     public function rejectAccountRequest(Request $request, string $requestNumber): JsonResponse
@@ -266,13 +340,26 @@ class AdminSyncController extends Controller
                 'updated_at' => now(),
             ]);
 
+        $user = $row->user_id
+            ? User::find($row->user_id)
+            : User::where('email', $row->email)->first();
+
+        if ($user) {
+            $user->forceFill([
+                'sas_approval_status' => 'rejected',
+                'is_active' => false,
+            ])->save();
+        }
+
         AuditTrail::record('sas_account_request_rejected', 'account_requests', $requestNumber, afterState: [
             'status' => 'rejected',
             'rejection_reason' => $reason,
+            'user_id' => $user?->id,
         ]);
 
         return response()->json([
             'request_number' => $requestNumber,
+            'external_id' => $user ? (string) $user->id : null,
             'status' => 'rejected',
             'rejection_reason' => $reason,
         ]);
@@ -369,4 +456,3 @@ class AdminSyncController extends Controller
         }
     }
 }
-
