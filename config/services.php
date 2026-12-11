@@ -146,4 +146,13 @@ return [
         'timeout' => (int) env('PAYROLL_API_TIMEOUT', 30),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | HIMS Security & Administration System (SAS) Account Sync
+    |--------------------------------------------------------------------------
+    */
+    'hims_sas' => [
+        'api_key' => env('HIMS_SAS_API_KEY', ''),
+    ],
+
 ];

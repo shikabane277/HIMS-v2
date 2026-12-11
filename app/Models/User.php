@@ -12,7 +12,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\DB;
 
-#[Fillable(['name', 'email', 'password', 'role', 'is_active', 'access_expires_at', 'employee_id', 'email_verified_at', 'two_factor_code', 'two_factor_expires_at', 'totp_secret'])]
+#[Fillable(['sas_user_id', 'name', 'email', 'password', 'must_change_password', 'role', 'is_active', 'access_expires_at', 'employee_id', 'email_verified_at', 'two_factor_code', 'two_factor_expires_at', 'totp_secret'])]
 #[Hidden(['password', 'remember_token', 'two_factor_code', 'totp_secret'])]
 class User extends Authenticatable
 {
