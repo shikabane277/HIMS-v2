@@ -73,6 +73,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Not for trainees or the Training Officer (see the 'view-performance' gate).
     Route::prefix('performance')->name('performance.')->middleware('can:view-performance')->group(function () {
         Route::get('/', [PerformanceController::class, 'index'])->name('index');
+        Route::get('/live-stats', [PerformanceController::class, 'liveStats'])->name('live-stats');
         Route::get('/reviews', [PerformanceController::class, 'reviewsIndex'])->name('reviews.index');
 
         // Opening and scoring a review is for admin, HR and department heads —
@@ -542,6 +543,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('/payroll', [SystemConnectionsController::class, 'savePayroll'])->name('payroll.save');
             Route::post('/payroll/sync', [SystemConnectionsController::class, 'syncPayroll'])->name('payroll.sync');
             Route::post('/test-payroll', [SystemConnectionsController::class, 'testPayroll'])->name('payroll.test');
+            Route::post('/test-payroll-dummy', [SystemConnectionsController::class, 'sendDummyPayroll'])->name('payroll.test-dummy');
         });
 
         Route::get('/audit-logs/export', [AuditLogController::class, 'export'])->name('audit-logs.export');

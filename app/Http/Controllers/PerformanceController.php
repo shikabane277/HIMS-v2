@@ -157,7 +157,10 @@ class PerformanceController extends Controller
             'pending' => DB::table('performance_reviews')
                 ->where('status', ReviewStatus::FINISHED)
                 ->whereNotNull('overall_score')
-                ->whereIn('payroll_sync_status', [PayrollRatingSyncService::SYNC_NOT_SENT, PayrollRatingSyncService::SYNC_FAILED])
+                ->where(function ($q) {
+                    $q->whereIn('payroll_sync_status', [PayrollRatingSyncService::SYNC_NOT_SENT, PayrollRatingSyncService::SYNC_FAILED])
+                        ->orWhereNull('payroll_sync_status');
+                })
                 ->count(),
             'failed' => DB::table('performance_reviews')
                 ->where('payroll_sync_status', PayrollRatingSyncService::SYNC_FAILED)
@@ -1146,5 +1149,48 @@ class PerformanceController extends Controller
         ]);
 
         return redirect()->route('performance.kpis.index')->with('success', 'KPI '.($newStatus ? 'activated.' : 'deactivated.'));
+    }
+
+    public function liveStats()
+    {
+        $activeCycles = CycleStatus::whereNotEnded(
+            DB::table('review_cycles')->where('status', CycleStatus::ACTIVE)
+        )->count();
+
+        $pendingReviews = DB::table('performance_reviews as pr')
+            ->join('review_cycles as rc', 'pr.cycle_id', '=', 'rc.cycle_id')
+            ->where('pr.status', '!=', ReviewStatus::FINISHED)
+            ->where(fn ($q) => CycleStatus::whereNotEnded($q, 'rc.end_date'))
+            ->count();
+
+        $activePips = DB::table('performance_improvement_plans')->where('status', 'active')->count();
+
+        $payrollPending = DB::table('performance_reviews')
+            ->where('status', ReviewStatus::FINISHED)
+            ->whereNotNull('overall_score')
+            ->where(function ($q) {
+                $q->whereIn('payroll_sync_status', [PayrollRatingSyncService::SYNC_NOT_SENT, PayrollRatingSyncService::SYNC_FAILED])
+                    ->orWhereNull('payroll_sync_status');
+            })
+            ->count();
+
+        $payrollFailed = DB::table('performance_reviews')
+            ->where('payroll_sync_status', PayrollRatingSyncService::SYNC_FAILED)
+            ->count();
+
+        $payrollSent = DB::table('performance_reviews')
+            ->where('payroll_sync_status', PayrollRatingSyncService::SYNC_SENT)
+            ->where('payroll_last_payload_status', 'final')
+            ->count();
+
+        return response()->json([
+            'active_cycles' => $activeCycles,
+            'pending_reviews' => $pendingReviews,
+            'active_pips' => $activePips,
+            'payroll_pending' => $payrollPending,
+            'payroll_failed' => $payrollFailed,
+            'payroll_sent' => $payrollSent,
+            'updated_at' => now()->format('H:i:s'),
+        ]);
     }
 }

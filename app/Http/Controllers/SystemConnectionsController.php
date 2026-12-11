@@ -43,6 +43,13 @@ class SystemConnectionsController extends Controller
             'failed' => DB::table('performance_reviews')
                 ->where('payroll_sync_status', PayrollRatingSyncService::SYNC_FAILED)
                 ->count(),
+            'drafts' => DB::table('performance_reviews')
+                ->where(function ($q) {
+                    $q->where('status', '!=', ReviewStatus::FINISHED)
+                        ->orWhereNull('overall_score');
+                })
+                ->count(),
+            'total_reviews' => DB::table('performance_reviews')->count(),
         ];
 
         $hr2WmsStats = [
@@ -219,6 +226,81 @@ class SystemConnectionsController extends Controller
             return back()->with($ok ? 'success' : 'error', $msg);
         } catch (\Throwable $e) {
             return back()->with('error', 'Payroll test connection failed: '.Str::limit($e->getMessage(), 200));
+        }
+    }
+
+    /**
+     * Send a clearly marked dummy rating payload to Payroll for integration testing only.
+     * Does not read or modify real employee performance_reviews rows.
+     */
+    public function sendDummyPayroll(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()?->hasRole(Roles::ADMIN_SLUG), 403);
+
+        $cfg = $this->getPayrollConfig();
+        $baseUrl = trim((string) ($cfg['base_url'] ?? ''));
+        $token = trim((string) ($cfg['api_key'] ?? ''));
+        $timeout = max(5, (int) ($cfg['timeout'] ?? 30));
+
+        if ($baseUrl === '' || $token === '') {
+            return back()->with('error', 'Payroll connection is incomplete: set Base URL and Bearer Token first.');
+        }
+
+        if (! HrIntegrationService::isSafeUrl($baseUrl)) {
+            return back()->with('error', 'Blocked Payroll dummy test: Base URL must be a public HTTPS address.');
+        }
+
+        $dummyRef = 'TEST-DUMMY-'.now()->format('YmdHis');
+        $payload = [
+            'data' => [
+                [
+                    'employeeId' => 'TEST-DUMMY-001',
+                    'ratingPeriod' => now()->year.'-1',
+                    'periodStart' => now()->startOfYear()->toDateString(),
+                    'periodEnd' => now()->startOfYear()->addMonths(6)->subDay()->toDateString(),
+                    'numericalRating' => 4.50,
+                    'adjectivalRating' => 'Outstanding',
+                    'status' => 'final',
+                    'approvedAt' => now()->toDateString(),
+                    'reference' => $dummyRef,
+                ],
+            ],
+        ];
+
+        try {
+            $endpoint = rtrim($baseUrl, '/').PayrollRatingSyncService::ENDPOINT_PATH;
+            $response = Http::withToken($token)
+                ->acceptJson()
+                ->asJson()
+                ->timeout($timeout)
+                ->post($endpoint, $payload);
+
+            $ok = $response->status() === 200;
+            $json = $response->json();
+            $issues = is_array($json['issues'] ?? null) ? implode(' | ', $json['issues']) : '';
+            $summary = is_array($json)
+                ? sprintf(
+                    'received=%d, created=%d, updated=%d, unchanged=%d, skipped=%d%s',
+                    (int) ($json['total_received'] ?? 0),
+                    (int) ($json['created'] ?? 0),
+                    (int) ($json['updated'] ?? 0),
+                    (int) ($json['unchanged'] ?? 0),
+                    (int) ($json['skipped'] ?? 0),
+                    $issues !== '' ? " ({$issues})" : ''
+                )
+                : Str::limit($response->body(), 150);
+
+            AuditTrail::record('payroll_dummy_test_sent', 'system_integrations', 'payroll', afterState: [
+                'reference' => $dummyRef,
+                'status' => $response->status(),
+                'ok' => $ok,
+            ]);
+
+            return back()->with($ok ? 'success' : 'error', $ok
+                ? "Dummy test rating sent (HTTP 200, {$dummyRef}): {$summary}"
+                : "Dummy test rating returned HTTP {$response->status()}: {$summary}");
+        } catch (\Throwable $e) {
+            return back()->with('error', 'Payroll dummy test failed: '.Str::limit($e->getMessage(), 200));
         }
     }
 

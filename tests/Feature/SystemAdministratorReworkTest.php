@@ -356,6 +356,36 @@ class SystemAdministratorReworkTest extends TestCase
             ->post(route('system-connections.payroll.test'))
             ->assertRedirect()
             ->assertSessionHas('success');
+
+        Http::fake([
+            'https://payroll.example.org/*' => Http::response([
+                'status' => 'ok',
+                'total_received' => 1,
+                'created' => 1,
+                'updated' => 0,
+                'unchanged' => 0,
+                'skipped' => 0,
+                'issues' => [],
+            ], 200),
+        ]);
+
+        $this->actingAs($this->adminUser)
+            ->post(route('system-connections.payroll.test-dummy'))
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->actingAs($this->adminUser)
+            ->getJson(route('performance.live-stats'))
+            ->assertOk()
+            ->assertJsonStructure([
+                'active_cycles',
+                'pending_reviews',
+                'active_pips',
+                'payroll_pending',
+                'payroll_failed',
+                'payroll_sent',
+                'updated_at',
+            ]);
     }
 
     public function test_audit_logs_filters_and_csv_export_with_formula_protection(): void

@@ -17,11 +17,9 @@
                 @csrf
                 <button type="submit" class="btn-hims btn-hims-outline" title="Push unsent or failed final ratings from the last two rating periods to Payroll">
                     <i class="bi bi-cloud-arrow-up"></i> Sync to Payroll
-                    @if(($payrollStats['pending'] ?? 0) > 0)
-                        <span class="hims-badge {{ ($payrollStats['failed'] ?? 0) > 0 ? 'red' : 'yellow' }}" style="margin-left:4px">
-                            {{ $payrollStats['pending'] }}
-                        </span>
-                    @endif
+                    <span id="perfPayrollPendingBadge" class="hims-badge {{ ($payrollStats['failed'] ?? 0) > 0 ? 'red' : 'yellow' }}" style="margin-left:4px;{{ ($payrollStats['pending'] ?? 0) > 0 ? '' : 'display:none;' }}">
+                        {{ $payrollStats['pending'] ?? 0 }}
+                    </span>
                 </button>
             </form>
         @endif
@@ -38,13 +36,13 @@
 
 <div class="row g-3 mb-4">
     <div class="col-sm-4">
-        <div class="stat-card"><div class="stat-icon"><i class="bi bi-play-circle"></i></div><div class="stat-value">{{ $stats['active'] ?? 0 }}</div><div class="stat-label">Active Cycles</div></div>
+        <div class="stat-card"><div class="stat-icon"><i class="bi bi-play-circle"></i></div><div class="stat-value" id="perfStatActiveCycles">{{ $stats['active'] ?? 0 }}</div><div class="stat-label">Active Cycles</div></div>
     </div>
     <div class="col-sm-4">
-        <div class="stat-card"><div class="stat-icon"><i class="bi bi-hourglass-split"></i></div><div class="stat-value">{{ $stats['pending'] ?? 0 }}</div><div class="stat-label">Pending Reviews</div></div>
+        <div class="stat-card"><div class="stat-icon"><i class="bi bi-hourglass-split"></i></div><div class="stat-value" id="perfStatPendingReviews">{{ $stats['pending'] ?? 0 }}</div><div class="stat-label">Pending Reviews</div></div>
     </div>
     <div class="col-sm-4">
-        <div class="stat-card"><div class="stat-icon"><i class="bi bi-exclamation-diamond"></i></div><div class="stat-value">{{ $stats['pips'] ?? 0 }}</div><div class="stat-label">Active PIPs</div></div>
+        <div class="stat-card"><div class="stat-icon"><i class="bi bi-exclamation-diamond"></i></div><div class="stat-value" id="perfStatActivePips">{{ $stats['pips'] ?? 0 }}</div><div class="stat-label">Active PIPs</div></div>
     </div>
 </div>
 
@@ -353,6 +351,32 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
     }
+
+    // Live-poll performance KPIs & Payroll sync counts every 15s while tab is visible.
+    setInterval(function() {
+        if (document.hidden) return;
+        fetch('/performance/live-stats', {
+            headers: { 'Accept': 'application/json' },
+            credentials: 'same-origin'
+        })
+        .then(function(r) { return r.ok ? r.json() : null; })
+        .then(function(data) {
+            if (!data) return;
+            const c = document.getElementById('perfStatActiveCycles');
+            const p = document.getElementById('perfStatPendingReviews');
+            const pip = document.getElementById('perfStatActivePips');
+            const badge = document.getElementById('perfPayrollPendingBadge');
+            if (c) c.textContent = data.active_cycles;
+            if (p) p.textContent = data.pending_reviews;
+            if (pip) pip.textContent = data.active_pips;
+            if (badge) {
+                badge.textContent = data.payroll_pending;
+                badge.style.display = data.payroll_pending > 0 ? '' : 'none';
+                badge.className = 'hims-badge ' + (data.payroll_failed > 0 ? 'red' : 'yellow');
+            }
+        })
+        .catch(function() {});
+    }, 15000);
 });
 </script>
 @endpush

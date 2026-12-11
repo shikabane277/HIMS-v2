@@ -133,9 +133,15 @@
             </div>
             <p style="font-size:12px;color:#64748b;margin-bottom:8px">
                 Sent: <strong>{{ $payrollStats['sent'] }}</strong> &bull;
-                Pending: <strong>{{ $payrollStats['pending'] }}</strong> &bull;
+                Final Pending: <strong>{{ $payrollStats['pending'] }}</strong> &bull;
+                Drafts (in Performance): <strong>{{ $payrollStats['drafts'] ?? 0 }}</strong> &bull;
                 Failed: <strong>{{ $payrollStats['failed'] }}</strong>
             </p>
+            @if(($payrollStats['drafts'] ?? 0) > 0 && ($payrollStats['pending'] ?? 0) === 0)
+            <p style="font-size:11.5px;color:#b45309;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;padding:6px 10px;margin-bottom:10px">
+                <i class="bi bi-info-circle"></i> {{ $payrollStats['drafts'] }} review(s) in <a href="{{ route('performance.index') }}" style="color:#92400e;font-weight:600">Performance</a> are still <strong>draft</strong>. Finalize them (as Supervisor/HR Manager) to push to Payroll.
+            </p>
+            @endif
             <form method="POST" action="{{ route('system-connections.payroll.save') }}">
                 @csrf
                 <div class="mb-2">
@@ -166,6 +172,9 @@
                 </form>
                 <form method="POST" action="{{ route('system-connections.payroll.sync') }}">@csrf
                     <button type="submit" class="btn-hims btn-hims-ghost btn-sm"><i class="bi bi-cloud-arrow-up"></i> Push Pending</button>
+                </form>
+                <form method="POST" action="{{ route('system-connections.payroll.test-dummy') }}" onsubmit="return confirm('Send a dummy test rating (TEST-DUMMY-001) to Payroll for testing only?')">@csrf
+                    <button type="submit" class="btn-hims btn-hims-outline btn-sm" style="border-color:#d97706;color:#b45309"><i class="bi bi-flask"></i> Send Dummy Test</button>
                 </form>
             </div>
         </div>
