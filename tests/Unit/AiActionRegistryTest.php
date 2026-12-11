@@ -35,8 +35,10 @@ class AiActionRegistryTest extends TestCase
     /** Every action's route name must resolve, or the action cannot be invoked. */
     public function test_every_registered_action_points_at_a_real_route(): void
     {
-        // An admin passes every role check, so this is the full catalogue.
-        $actions = AiActionRegistry::availableTo($this->user('admin'));
+        $actions = array_merge(
+            AiActionRegistry::availableTo($this->user('hr_manager')),
+            AiActionRegistry::availableTo($this->user('admin'))
+        );
 
         $this->assertNotEmpty($actions);
 
@@ -63,7 +65,10 @@ class AiActionRegistryTest extends TestCase
             AiActionRegistry::get('succession.position.create', $this->user('supervisor')),
             'A supervisor was granted succession.position.create: only the first role: layer was read.'
         );
-        $this->assertNotNull(AiActionRegistry::get('succession.position.create', $this->user('admin')));
+        $this->assertNull(
+            AiActionRegistry::get('succession.position.create', $this->user('admin')),
+            'System Administrators are read-only on workforce writes.'
+        );
         $this->assertNotNull(AiActionRegistry::get('succession.position.create', $this->user('hr_manager')));
     }
 
@@ -132,7 +137,7 @@ class AiActionRegistryTest extends TestCase
         $this->assertStringNotContainsString('enrol', mb_strtolower($staff));
     }
 
-    /** Roles widen monotonically: nothing a supervisor may do is denied to HR. */
+    /** Roles widen monotonically across HR tiers; admin owns account administration separately. */
     public function test_permissions_widen_with_seniority(): void
     {
         $staff = array_keys(AiActionRegistry::availableTo($this->user('staff')));
@@ -142,11 +147,13 @@ class AiActionRegistryTest extends TestCase
 
         $this->assertEmpty(array_diff($staff, $supervisor));
         $this->assertEmpty(array_diff($supervisor, $hr));
-        $this->assertEmpty(array_diff($hr, $admin));
+        $this->assertEmpty(array_diff($staff, $admin));
 
         // And they are genuinely different, not all the same list.
         $this->assertGreaterThan(count($staff), count($supervisor));
-        $this->assertGreaterThan(count($hr), count($admin));
+        $this->assertGreaterThan(count($supervisor), count($hr));
+        $this->assertContains('user.create', $admin);
+        $this->assertNotContains('performance.cycle.create', $admin);
     }
 
     /** Only the admin route set includes account administration. */
@@ -183,7 +190,8 @@ class AiActionRegistryTest extends TestCase
     #[DataProvider('destructiveActions')]
     public function test_destructive_actions_are_flagged(string $key): void
     {
-        $spec = AiActionRegistry::get($key, $this->user('admin'));
+        $spec = AiActionRegistry::get($key, $this->user('admin'))
+            ?? AiActionRegistry::get($key, $this->user('hr_manager'));
 
         $this->assertNotNull($spec, "{$key} is missing from the registry.");
         $this->assertTrue($spec['destructive'] ?? false, "{$key} is no longer flagged destructive.");
@@ -194,7 +202,12 @@ class AiActionRegistryTest extends TestCase
     {
         $flagged = [];
 
-        foreach (AiActionRegistry::availableTo($this->user('admin')) as $key => $spec) {
+        $combined = array_merge(
+            AiActionRegistry::availableTo($this->user('hr_manager')),
+            AiActionRegistry::availableTo($this->user('admin'))
+        );
+
+        foreach ($combined as $key => $spec) {
             if ($spec['destructive'] ?? false) {
                 $flagged[] = $key;
             }
@@ -224,14 +237,22 @@ class AiActionRegistryTest extends TestCase
 
         $this->assertStringContainsString('user.delete', $admin);
         $this->assertStringContainsString('[DESTRUCTIVE]', $admin);
+        $this->assertStringNotContainsString('performance.cycle.create', $admin);
+
+        $hr = AiActionRegistry::catalogueFor($this->user('hr_manager'));
         // Parameters are documented, not just keys — the planner fills them.
-        $this->assertStringContainsString('cycle_type', $admin);
+        $this->assertStringContainsString('cycle_type', $hr);
     }
 
     /** Every spec carries what the executor and the audit row need. */
     public function test_each_action_declares_a_table_a_key_and_a_label(): void
     {
-        foreach (AiActionRegistry::availableTo($this->user('admin')) as $key => $spec) {
+        $combined = array_merge(
+            AiActionRegistry::availableTo($this->user('hr_manager')),
+            AiActionRegistry::availableTo($this->user('admin'))
+        );
+
+        foreach ($combined as $key => $spec) {
             $this->assertArrayHasKey('table', $spec, $key);
             $this->assertArrayHasKey('pk', $spec, $key);
             $this->assertArrayHasKey('params', $spec, $key);

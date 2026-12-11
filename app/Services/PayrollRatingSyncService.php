@@ -6,6 +6,7 @@ use App\Support\AuditTrail;
 use App\Support\ReviewStatus;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -300,7 +301,7 @@ class PayrollRatingSyncService
         }
 
         $endpoint = rtrim($baseUrl, '/').self::ENDPOINT_PATH;
-        $timeout = max(5, (int) config('services.payroll.timeout', 30));
+        $timeout = $this->timeoutSeconds();
 
         $totalSent = 0;
         $totalFailed = $preFailed;
@@ -373,6 +374,8 @@ class PayrollRatingSyncService
             ? $lastMessage
             : "Synced {$totalSent} rating(s) to Payroll"
                 .($totalFailed > 0 ? " ({$totalFailed} failed/skipped)" : '.');
+
+        $this->updateIntegrationSyncStatus(! $hadBatchFailure, $summaryMsg, $totalSent);
 
         return $this->summary(! $hadBatchFailure, $totalSent, $totalFailed, $totalSkipped, $lastCode, $summaryMsg);
     }
@@ -628,14 +631,67 @@ class PayrollRatingSyncService
         return trim($employeeId).'|'.trim($ratingPeriod);
     }
 
+    private function integrationRow(): ?object
+    {
+        if (! Schema::hasTable('system_integrations')) {
+            return null;
+        }
+
+        return DB::table('system_integrations')->where('system_code', 'payroll')->first();
+    }
+
     private function baseUrl(): string
     {
+        $row = $this->integrationRow();
+        if ($row && ! empty($row->base_url)) {
+            return trim((string) $row->base_url);
+        }
+
         return trim((string) config('services.payroll.base_url', ''));
     }
 
     private function token(): string
     {
+        $row = $this->integrationRow();
+        if ($row && ! empty($row->api_key)) {
+            try {
+                return trim(Crypt::decryptString((string) $row->api_key));
+            } catch (\Throwable) {
+                return trim((string) $row->api_key);
+            }
+        }
+
         return trim((string) config('services.payroll.token', ''));
+    }
+
+    private function timeoutSeconds(): int
+    {
+        $row = $this->integrationRow();
+        if ($row && ! empty($row->timeout)) {
+            return max(5, (int) $row->timeout);
+        }
+
+        return max(5, (int) config('services.payroll.timeout', 30));
+    }
+
+    private function updateIntegrationSyncStatus(bool $success, string $message, int $sentCount): void
+    {
+        if (! Schema::hasTable('system_integrations')) {
+            return;
+        }
+
+        $row = DB::table('system_integrations')->where('system_code', 'payroll')->first();
+        if (! $row) {
+            return;
+        }
+
+        DB::table('system_integrations')->where('system_code', 'payroll')->update([
+            'last_synced_at' => now(),
+            'last_sync_status' => $success ? 'success' : 'error',
+            'last_sync_message' => Str::limit($message, 500),
+            'synced_records_count' => $success ? ((int) $row->synced_records_count + $sentCount) : (int) $row->synced_records_count,
+            'updated_at' => now(),
+        ]);
     }
 
     /**

@@ -5,8 +5,11 @@ namespace App\Http\Controllers;
 use App\Services\TrainingAssignmentService;
 use App\Support\CredentialStatus;
 use App\Support\CycleStatus;
+use App\Support\Roles;
+use App\Support\SystemSettings;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Objective 7 — decision-support dashboards.
@@ -127,16 +130,21 @@ class DashboardController extends Controller
     {
         $data = $this->organisationWideData();
 
-        $data['scope'] = 'Whole organisation';
+        $data['scope'] = 'Whole organisation (read-only)';
         $data['role'] = 'admin';
-        $data['heading'] = 'Administrator Dashboard';
-        $data['subheading'] = 'Hospital-wide workforce, compliance, and system overview.';
+        $data['heading'] = 'System Administration Dashboard';
+        $data['subheading'] = 'Platform health, external connections, security policy, and read-only hospital overview.';
 
         $data['system'] = [
             'user_accounts' => DB::table('users')->count(),
             'unlinked_accounts' => DB::table('users')->whereNull('employee_id')->count(),
-            'admins' => DB::table('users')->where('role', 'admin')->count(),
+            'admins' => DB::table('users')->whereIn('role', Roles::ADMIN_ALIASES)->count(),
             'departments' => DB::table('departments')->count(),
+            'totp_enabled_users' => DB::table('users')->whereNotNull('totp_secret')->count(),
+            'notification_emails_enabled' => SystemSettings::notificationEmailsEnabled(),
+            'integrations_total' => Schema::hasTable('system_integrations') ? DB::table('system_integrations')->count() : 0,
+            'integrations_connected' => Schema::hasTable('system_integrations') ? DB::table('system_integrations')->where('last_sync_status', 'success')->count() : 0,
+            'audit_logs_total' => Schema::hasTable('audit_trails') ? DB::table('audit_trails')->count() : 0,
         ];
 
         $data['accounts_by_role'] = DB::table('users')

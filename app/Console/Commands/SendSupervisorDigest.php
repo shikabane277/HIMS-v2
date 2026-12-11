@@ -6,6 +6,7 @@ use App\Mail\SupervisorDigestMail;
 use App\Support\AuditTrail;
 use App\Support\CredentialStatus;
 use App\Support\CycleStatus;
+use App\Support\SystemSettings;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -50,6 +51,12 @@ class SendSupervisorDigest extends Command
 
         $sentCount = 0;
         $dryRun = $this->option('dry-run');
+
+        if (! $dryRun && ! SystemSettings::notificationEmailsEnabled()) {
+            $this->warn('Notification emails are currently disabled in System Administration settings.');
+
+            return self::SUCCESS;
+        }
 
         foreach ($supervisors as $sup) {
             $this->line("Processing digest for: {$sup->user_name} ({$sup->user_email})...");

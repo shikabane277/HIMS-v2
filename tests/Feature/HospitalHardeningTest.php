@@ -200,7 +200,7 @@ class HospitalHardeningTest extends TestCase
 
     public function test_department_changes_are_audited(): void
     {
-        $admin = $this->user('admin');
+        $hr = $this->user('hr_manager');
         $deptId = (string) Str::uuid();
         DB::table('departments')->insert([
             'department_id' => $deptId,
@@ -211,12 +211,12 @@ class HospitalHardeningTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $this->actingAs($admin)->delete(route('departments.destroy', $deptId))->assertRedirect();
+        $this->actingAs($hr)->delete(route('departments.destroy', $deptId))->assertRedirect();
 
         $this->assertDatabaseHas('audit_trails', [
             'action' => 'http_delete',
             'resource_type' => 'departments.destroy',
-            'user_id' => (string) $admin->id,
+            'user_id' => (string) $hr->id,
         ]);
     }
 

@@ -94,7 +94,7 @@ class AiAccessPolicy
             ],
         ],
         'departments' => [
-            'roles' => ['admin', 'hr_manager'],
+            'roles' => ['hr_manager'],
             'label' => 'department administration',
             'match' => [
                 '\b(create|add|rename|delete|remove|merge|restructure)\b[^.?!]{0,25}\bdepartment',
@@ -221,7 +221,7 @@ class AiAccessPolicy
     private function roleDescription(string $role): string
     {
         return match ($role) {
-            'admin' => 'system administrator, full access',
+            'admin', 'system-administrator' => 'system administrator, platform operator (read-only on workforce data)',
             'hr_manager' => 'HR manager, hospital-wide HR access',
             'supervisor' => 'department head, limited to their own department',
             'training_officer' => 'training officer, hospital-wide learning and training only — no performance or succession data',

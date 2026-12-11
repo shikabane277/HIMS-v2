@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Services\NotificationService;
 use App\Services\RenewalCycleService;
 use App\Support\CredentialStatus;
+use App\Support\SystemSettings;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -377,7 +378,7 @@ class ScanCredentialExpiry extends Command
      */
     private function emailAlert(?string $subjectAddress, array $recipientEmployeeIds, string $subject, string $body): void
     {
-        if (! config('hims.credential_alert_email')) {
+        if (! config('hims.credential_alert_email') || ! SystemSettings::notificationEmailsEnabled()) {
             return;
         }
 
@@ -408,7 +409,7 @@ class ScanCredentialExpiry extends Command
      */
     private function emailIfEnabled(?string $address, string $subject, string $body): void
     {
-        if (! config('hims.credential_alert_email') || ! $address) {
+        if (! config('hims.credential_alert_email') || ! SystemSettings::notificationEmailsEnabled() || ! $address) {
             return;
         }
 

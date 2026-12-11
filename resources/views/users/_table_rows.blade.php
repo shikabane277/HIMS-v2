@@ -37,10 +37,11 @@
     </td>
     <td data-label="Linked Employee" style="font-size:13px;color:#6b7280">{{ $user->employee_id ? '✓ Linked' : '—' }}</td>
     <td data-label="Actions">
-        <div style="display:flex;gap:6px;align-items:center">
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
             @if($isLocked)
             <button type="button" class="btn-hims btn-hims-outline btn-sm" data-modal-open="unlockModal-{{ $user->id }}"><i class="bi bi-unlock"></i> Unlock</button>
             @endif
+            <button type="button" class="btn-hims btn-hims-ghost btn-sm" data-modal-open="reset2faModal-{{ $user->id }}" title="Reset 2FA / TOTP"><i class="bi bi-shield-exclamation"></i> Reset 2FA</button>
             <a href="{{ route('users.edit', $user) }}" class="btn-hims btn-hims-ghost btn-sm"><i class="bi bi-pencil"></i> Edit</a>
             @if($user->id !== auth()->id())
             <form action="{{ route('users.toggle-active', $user->id) }}" method="POST" style="display:inline">

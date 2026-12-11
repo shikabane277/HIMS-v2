@@ -116,8 +116,11 @@ class HrIntegrationTest extends TestCase
 
     public function test_manual_assessment_and_credential_creation_are_disabled(): void
     {
+        $hrEmpId = $this->createEmployee('HR', 'Manager', 'hr.manager@hospital.test');
+        $hrUser = $this->createUser('hr_manager', $hrEmpId);
+
         // Manual assessment store should reject with error
-        $response = $this->actingAs($this->adminUser)
+        $response = $this->actingAs($hrUser)
             ->post(route('competency.assessments.store'), [
                 'employee_id' => $this->staffEmpId,
                 'competency_id' => (string) Str::uuid(),
@@ -128,7 +131,7 @@ class HrIntegrationTest extends TestCase
         $response->assertSessionHas('error');
 
         // Manual credential store should reject with error
-        $response2 = $this->actingAs($this->adminUser)
+        $response2 = $this->actingAs($hrUser)
             ->post(route('competency.credentials.store'), [
                 'employee_id' => $this->staffEmpId,
                 'credential_type' => 'PRC License',
@@ -138,7 +141,7 @@ class HrIntegrationTest extends TestCase
         $response2->assertSessionHas('error');
 
         // Manual CSV import should reject with error
-        $response3 = $this->actingAs($this->adminUser)
+        $response3 = $this->actingAs($hrUser)
             ->post(route('competency.credentials.import'), []);
 
         $response3->assertRedirect(route('competency.credentials.index'));

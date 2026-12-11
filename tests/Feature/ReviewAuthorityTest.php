@@ -104,7 +104,7 @@ class ReviewAuthorityTest extends TestCase
 
     public function test_an_unlinked_account_cannot_attribute_a_cycle_to_someone_else(): void
     {
-        [$admin] = $this->user('admin', null);
+        [$admin] = $this->user('hr_manager', null);
 
         $this->actingAs($admin)->post(route('performance.cycles.store'), [
             'cycle_name' => 'Unattributed Cycle',
@@ -187,7 +187,7 @@ class ReviewAuthorityTest extends TestCase
     {
         $orphan = $this->employee($this->department('ICU'), 'orphan@example.org');
         $adminEmp = $this->employee($this->department('Admin'), 'admin@example.org');
-        [$admin] = $this->user('admin', $adminEmp);
+        [$admin] = $this->user('hr_manager', $adminEmp);
 
         $this->actingAs($admin)->post(route('performance.reviews.store'), [
             'employee_id' => $orphan,
@@ -216,7 +216,7 @@ class ReviewAuthorityTest extends TestCase
         $away = $this->employee($dept, 'away@example.org', ['employment_status' => 'on_leave']);
         $report = $this->employee($dept, 'report@example.org', ['supervisor_id' => $away]);
         $adminEmp = $this->employee($this->department('Admin'), 'admin@example.org');
-        [$admin] = $this->user('admin', $adminEmp);
+        [$admin] = $this->user('hr_manager', $adminEmp);
 
         $this->actingAs($admin)->post(route('performance.reviews.store'), [
             'employee_id' => $report,
@@ -239,7 +239,7 @@ class ReviewAuthorityTest extends TestCase
         $boss = $this->employee($dept, 'boss@example.org');
         $report = $this->employee($dept, 'report@example.org', ['supervisor_id' => $boss]);
         $adminEmp = $this->employee($this->department('Admin'), 'admin@example.org');
-        [$admin] = $this->user('admin', $adminEmp);
+        [$admin] = $this->user('hr_manager', $adminEmp);
 
         $cycle = $this->cycle($adminEmp);
         $this->review($boss, $cycle, $adminEmp);
@@ -260,7 +260,7 @@ class ReviewAuthorityTest extends TestCase
     {
         $orphan = $this->employee($this->department('ICU'), 'orphan@example.org');
         $adminEmp = $this->employee($this->department('Admin'), 'admin@example.org');
-        [$admin] = $this->user('admin', $adminEmp);
+        [$admin] = $this->user('hr_manager', $adminEmp);
 
         $this->actingAs($admin)->post(route('performance.reviews.store'), [
             'employee_id' => $orphan,
@@ -277,7 +277,7 @@ class ReviewAuthorityTest extends TestCase
     public function test_nobody_can_open_a_review_on_themselves(): void
     {
         $adminEmp = $this->employee($this->department('Admin'), 'admin@example.org');
-        [$admin] = $this->user('admin', $adminEmp);
+        [$admin] = $this->user('hr_manager', $adminEmp);
 
         $this->actingAs($admin)->post(route('performance.reviews.store'), [
             'employee_id' => $adminEmp,
@@ -371,7 +371,7 @@ class ReviewAuthorityTest extends TestCase
         $adminEmp = $this->employee($this->department('Admin'), 'admin@example.org');
 
         [$supervisor] = $this->user('supervisor', $boss);
-        [$admin] = $this->user('admin', $adminEmp);
+        [$admin] = $this->user('hr_manager', $adminEmp);
 
         $cycle = $this->cycle($boss);
 
@@ -804,7 +804,7 @@ class ReviewAuthorityTest extends TestCase
         $dept = $this->department('ICU');
         $boss = $this->employee($dept, 'boss@example.org');
         $report = $this->employee($dept, 'report@example.org', ['supervisor_id' => $boss]);
-        [$unlinked] = $this->user('admin', null);
+        [$unlinked] = $this->user('hr_manager', null);
 
         $this->actingAs($unlinked)->post(route('performance.reviews.store'), [
             'employee_id' => $report,

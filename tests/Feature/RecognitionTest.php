@@ -339,7 +339,7 @@ class RecognitionTest extends TestCase
         $adminId = $this->employee($this->department('Executive'), 'admin_pts@example.org', 'Admin', 'Officer');
 
         $author = $this->user('staff', $authorId, 'author_pts@example.org');
-        $admin = $this->user('admin', $adminId, 'admin_pts@example.org');
+        $admin = $this->user('hr_manager', $adminId, 'admin_pts@example.org');
         $badgeId = DB::table('recognition_badges')->where('badge_name', 'Clinical Excellence')->value('badge_id');
 
         $this->actingAs($author)->post(route('recognition.posts.store'), [

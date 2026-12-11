@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Support\Roles;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -55,15 +56,19 @@ class User extends Authenticatable
 
     /**
      * True when the user's role matches any of the given roles.
+     * Treats `'admin'` and `'system-administrator'` as equivalent platform-admin slugs.
      */
     public function hasRole(string ...$roles): bool
     {
-        return in_array($this->role, $roles, true);
+        $userRole = Roles::normalize($this->role);
+        $normalizedTargets = array_map(fn (string $r) => Roles::normalize($r), $roles);
+
+        return in_array($userRole, $normalizedTargets, true);
     }
 
     public function isAdmin(): bool
     {
-        return $this->role === 'admin';
+        return $this->hasRole(Roles::ADMIN);
     }
 
     public function isHrManager(): bool
@@ -114,7 +119,7 @@ class User extends Authenticatable
 
     public function canCompleteReviews(): bool
     {
-        return $this->hasRole('admin', 'hr_manager', 'supervisor');
+        return $this->hasRole('hr_manager', 'supervisor');
     }
 
     /**

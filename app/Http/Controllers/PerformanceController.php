@@ -49,6 +49,10 @@ class PerformanceController extends Controller
 
     private function canScoreReview(object $review): bool
     {
+        if (auth()->user()?->isAdmin()) {
+            return false;
+        }
+
         return $this->performanceService->canScoreReview($review, $this->currentEmployeeId());
     }
 
@@ -507,6 +511,8 @@ class PerformanceController extends Controller
     /* ── STORE REVIEW ── */
     public function storeReview(Request $request)
     {
+        abort_if(auth()->user()?->isAdmin(), 403, 'System Administrators have read-only access to performance reviews.');
+
         $request->validate([
             'employee_id' => 'required|string|exists:employees,employee_id',
             'cycle_id' => 'required|string|exists:review_cycles,cycle_id',

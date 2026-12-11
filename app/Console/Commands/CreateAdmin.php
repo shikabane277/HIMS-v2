@@ -78,9 +78,9 @@ class CreateAdmin extends Command
             }
         }
 
-        // ── Ensure Administration department and role exist ────────
+        // ── Ensure Administration department and SYS-ADMIN role exist ────────
         $adminDept = DB::table('departments')
-            ->where('department_code', 'ADM')
+            ->whereIn('department_code', ['ADMIN', 'ADM'])
             ->first();
 
         if (! $adminDept) {
@@ -88,7 +88,7 @@ class CreateAdmin extends Command
             DB::table('departments')->insert([
                 'department_id' => $adminDeptId,
                 'name' => 'Hospital Administration',
-                'department_code' => 'ADM',
+                'department_code' => 'ADMIN',
                 'is_clinical' => false,
                 'created_at' => now(),
                 'updated_at' => now(),
@@ -98,7 +98,7 @@ class CreateAdmin extends Command
         }
 
         $adminRole = DB::table('roles')
-            ->where('role_slug', 'system_admin')
+            ->whereIn('role_slug', ['system-administrator', 'system_admin'])
             ->first();
 
         if (! $adminRole) {
@@ -106,7 +106,7 @@ class CreateAdmin extends Command
             DB::table('roles')->insert([
                 'role_id' => $adminRoleId,
                 'role_name' => 'System Administrator',
-                'role_slug' => 'system_admin',
+                'role_slug' => 'system-administrator',
                 'department_id' => $adminDeptId,
                 'is_clinical' => false,
                 'created_at' => now(),
@@ -116,17 +116,21 @@ class CreateAdmin extends Command
             $adminRoleId = $adminRole->role_id;
         }
 
-        // ── Generate next employee code ────────────────────────────
-        $lastCode = DB::table('employees')
-            ->where('employee_code', 'LIKE', 'EMP-%')
-            ->orderByDesc('employee_code')
-            ->value('employee_code');
+        // ── Generate next employee code (prefer SYS-ADMIN if unused) ────────
+        if (! DB::table('employees')->where('employee_code', 'SYS-ADMIN')->exists()) {
+            $employeeCode = 'SYS-ADMIN';
+        } else {
+            $lastCode = DB::table('employees')
+                ->where('employee_code', 'LIKE', 'EMP-%')
+                ->orderByDesc('employee_code')
+                ->value('employee_code');
 
-        $nextNum = $lastCode
-            ? ((int) substr($lastCode, 4)) + 1
-            : 1;
+            $nextNum = $lastCode
+                ? ((int) substr($lastCode, 4)) + 1
+                : 1;
 
-        $employeeCode = 'EMP-'.str_pad($nextNum, 4, '0', STR_PAD_LEFT);
+            $employeeCode = 'EMP-'.str_pad($nextNum, 4, '0', STR_PAD_LEFT);
+        }
 
         // ── Create employee + user in a transaction ────────────────
         try {

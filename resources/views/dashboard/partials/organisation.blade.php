@@ -81,6 +81,28 @@
     @endif
 </div>
 
+@if(isset($system))
+<div class="hims-card mb-4 animate-in" style="padding:18px 22px">
+    <div class="d-flex justify-content-between align-items-center" style="flex-wrap:wrap;gap:12px">
+        <div>
+            <h5 style="font-size:15px;font-weight:700;margin:0"><i class="bi bi-sliders text-primary-hims"></i> Platform Administration (Read-Only on Workforce Data)</h5>
+            <div style="font-size:12.5px;color:#64748b;margin-top:3px">
+                TOTP Users: <strong>{{ $system['totp_enabled_users'] ?? 0 }}</strong> &bull;
+                Notification Emails: <strong>{{ !empty($system['notification_emails_enabled']) ? 'Enabled' : 'Disabled' }}</strong> &bull;
+                Connected Systems: <strong>{{ $system['integrations_connected'] ?? 0 }}/{{ $system['integrations_total'] ?? 0 }}</strong> &bull;
+                Audit Entries: <strong>{{ number_format($system['audit_logs_total'] ?? 0) }}</strong>
+            </div>
+        </div>
+        <div class="d-flex gap-2" style="flex-wrap:wrap">
+            <a href="{{ route('settings.system-administration') }}" class="btn-hims btn-hims-primary btn-sm">System Settings</a>
+            <a href="{{ route('integrations.index') }}" class="btn-hims btn-hims-outline btn-sm">Integrations</a>
+            <a href="{{ route('system-connections.index') }}" class="btn-hims btn-hims-outline btn-sm">System Connections</a>
+            <a href="{{ route('audit-logs.index') }}" class="btn-hims btn-hims-outline btn-sm">Audit Logs</a>
+        </div>
+    </div>
+</div>
+@endif
+
 <div class="row g-3 mb-4">
     {{-- Headcount by department --}}
     <div class="col-lg-5">

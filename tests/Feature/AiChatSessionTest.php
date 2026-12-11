@@ -425,8 +425,8 @@ class AiChatSessionTest extends TestCase
             ->postJson('/ai/query', ['query' => 'When is the next performance cycle?'])
             ->assertOk();
 
-        $this->assertStringContainsString('full access', (string) $spy->seenScope);
-        $this->assertStringNotContainsString('NOT authorised for', (string) $spy->seenScope);
+        $this->assertStringContainsString('system administrator', (string) $spy->seenScope);
+        $this->assertStringContainsString('department administration', (string) $spy->seenScope);
     }
 
     /**

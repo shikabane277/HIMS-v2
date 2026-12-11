@@ -19,6 +19,12 @@ class Roles
 {
     public const ADMIN = 'admin';
 
+    public const ADMIN_SLUG = 'system-administrator';
+
+    public const ADMIN_POSITION_CODE = 'SYS-ADMIN';
+
+    public const ADMIN_ALIASES = [self::ADMIN, self::ADMIN_SLUG];
+
     public const HR_MANAGER = 'hr_manager';
 
     public const TRAINING_OFFICER = 'training_officer';
@@ -35,14 +41,29 @@ class Roles
     /** Roles whose access ends on a set date. */
     public const TIME_LIMITED = [self::TRAINEE];
 
+    public static function normalize(?string $role): ?string
+    {
+        if ($role === null) {
+            return null;
+        }
+
+        $trimmed = strtolower(trim($role));
+
+        return $trimmed === self::ADMIN_SLUG ? self::ADMIN : $trimmed;
+    }
+
     public static function label(?string $role): string
     {
-        return self::definitions()[$role]['label'] ?? 'No HIMS account';
+        $normalized = self::normalize($role);
+
+        return self::definitions()[$normalized]['label'] ?? 'No HIMS account';
     }
 
     public static function icon(?string $role): string
     {
-        return self::definitions()[$role]['icon'] ?? 'bi-person';
+        $normalized = self::normalize($role);
+
+        return self::definitions()[$normalized]['icon'] ?? 'bi-person';
     }
 
     /** @return array<string, string> role => label */
@@ -60,10 +81,18 @@ class Roles
             self::ADMIN => [
                 'label' => 'System Administrator',
                 'icon' => 'bi-shield-lock',
-                'who' => 'HRIS / IT staff who run the system.',
-                'scope' => 'Whole hospital',
-                'can' => ['Everything HR Managers can do', 'Create and manage login accounts and roles', 'System settings, integrations (HR1/HR2), record-access password', 'Audit history'],
-                'cannot' => ['Deactivate the last active administrator'],
+                'who' => 'Platform operators who run the system, not the people in it (SYS-ADMIN).',
+                'scope' => 'Whole hospital (read-only on workforce data)',
+                'can' => [
+                    'Create and manage login accounts, roles, account unlocks, and 2FA resets',
+                    'System Administration settings (2FA enforcement, notification emails, AI privacy, record-access password)',
+                    'Integrations & System Connections (HR1, HR2, Payroll, Gemini/AI test & resilience)',
+                    'Org-wide read-only visibility across dashboards, employee records, reports, and audit logs (plus CSV export)',
+                ],
+                'cannot' => [
+                    'Write or mutate HR workforce records (employees, departments, reviews, cycles, KPIs, competency framework, learning, training, succession, awards, moderation)',
+                    'Deactivate or demote the last active administrator',
+                ],
             ],
             self::HR_MANAGER => [
                 'label' => 'HR Manager',

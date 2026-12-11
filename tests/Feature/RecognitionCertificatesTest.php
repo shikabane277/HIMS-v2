@@ -19,7 +19,7 @@ class RecognitionCertificatesTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->admin = User::factory()->create(['role' => 'admin']);
+        $this->admin = User::factory()->create(['role' => 'hr_manager']);
     }
 
     public function test_learning_certificates_route_redirects_to_recognition_certificates(): void

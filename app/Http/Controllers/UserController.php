@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Support\AccountStatus;
 use App\Support\AuditTrail;
 use App\Support\Roles;
+use App\Support\SystemSettings;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -56,7 +57,7 @@ class UserController extends Controller
                 'total' => $total,
                 'stats' => [
                     'total' => $total,
-                    'admins' => User::where('role', 'admin')->count(),
+                    'admins' => User::whereIn('role', Roles::ADMIN_ALIASES)->count(),
                     'managers' => User::whereIn('role', ['hr_manager', 'supervisor'])->count(),
                     'locked' => User::whereNotNull('locked_until')->where('locked_until', '>', now())->count(),
                 ],
@@ -66,8 +67,8 @@ class UserController extends Controller
             ]);
         }
 
-        $aiIncludeComments = DB::table('system_settings')->where('key', 'ai_include_comments')->value('value') === '1';
-        $aiRedactNames = DB::table('system_settings')->where('key', 'ai_redact_names')->value('value') !== '0';
+        $aiIncludeComments = SystemSettings::aiIncludeComments();
+        $aiRedactNames = SystemSettings::aiRedactNames();
 
         $roleCounts = User::query()->selectRaw('role, COUNT(*) as c')->groupBy('role')->pluck('c', 'role');
 
@@ -99,7 +100,7 @@ class UserController extends Controller
             'name' => 'required|string|max:255',
             'email' => 'required|string|email|max:255|unique:users,email',
             'password' => ['required', 'confirmed', Password::min(8)],
-            'role' => ['required', Rule::in(Roles::ALL)],
+            'role' => ['required', Rule::in(array_merge(Roles::ALL, [Roles::ADMIN_SLUG]))],
             // Trainees (students, interns, orientees) must have an end date.
             'access_expires_at' => ['nullable', 'required_if:role,trainee', 'date', 'after:today'],
             'employee_id' => 'nullable|string|exists:employees,employee_id|unique:users,employee_id',
@@ -120,7 +121,7 @@ class UserController extends Controller
                 'name' => $request->name,
                 'email' => $request->email,
                 'password' => Hash::make($request->password),
-                'role' => $request->role,
+                'role' => Roles::normalize($request->role),
                 'access_expires_at' => $request->filled('access_expires_at') ? Carbon::parse($request->access_expires_at)->endOfDay() : null,
                 'employee_id' => $employeeId,
                 'email_verified_at' => now(),
@@ -193,7 +194,7 @@ class UserController extends Controller
                 ],
                 'stats' => [
                     'total' => User::count(),
-                    'admins' => User::where('role', 'admin')->count(),
+                    'admins' => User::whereIn('role', Roles::ADMIN_ALIASES)->count(),
                     'managers' => User::whereIn('role', ['hr_manager', 'supervisor'])->count(),
                     'locked' => User::whereNotNull('locked_until')->where('locked_until', '>', now())->count(),
                 ],
@@ -225,13 +226,13 @@ class UserController extends Controller
         $request->validate([
             'name' => 'required|string|max:255',
             'email' => "required|string|email|max:255|unique:users,email,{$user->id}",
-            'role' => ['required', Rule::in(Roles::ALL)],
+            'role' => ['required', Rule::in(array_merge(Roles::ALL, [Roles::ADMIN_SLUG]))],
             // Trainees (students, interns, orientees) must have an end date.
             'access_expires_at' => ['nullable', 'required_if:role,trainee', 'date', 'after:today'],
             'employee_id' => "nullable|string|exists:employees,employee_id|unique:users,employee_id,{$user->id}",
         ]);
 
-        if ($user->role === 'admin' && $request->role !== 'admin' && $this->adminCount() <= 1) {
+        if ($user->isAdmin() && Roles::normalize($request->role) !== Roles::ADMIN && $this->adminCount() <= 1) {
             return back()->withInput()->with('error',
                 'This is the only administrator account. Promote another user to admin before changing this one.');
         }
@@ -242,7 +243,7 @@ class UserController extends Controller
             $user->update([
                 'name' => $request->name,
                 'email' => $request->email,
-                'role' => $request->role,
+                'role' => Roles::normalize($request->role),
                 'access_expires_at' => $request->filled('access_expires_at') ? Carbon::parse($request->access_expires_at)->endOfDay() : null,
                 'employee_id' => $request->employee_id ?: null,
             ]);
@@ -315,7 +316,11 @@ class UserController extends Controller
 
         AuditTrail::record('ai_privacy_settings_updated', 'system_settings', 'ai_settings');
 
-        return redirect()->route('users.index')->with('success', 'AI Data-Sharing & Privacy Settings updated successfully.');
+        $target = $request->input('redirect_to') === 'system-administration'
+            ? route('settings.system-administration')
+            : route('users.index');
+
+        return redirect()->to($target)->with('success', 'AI Data-Sharing & Privacy Settings updated successfully.');
     }
 
     public function updateRecordAccessPassword(Request $request)
@@ -334,7 +339,11 @@ class UserController extends Controller
 
         AuditTrail::record('record_access_password_rotated', 'system_settings', 'record_access_password_hash');
 
-        return redirect()->route('users.index')->with('success', 'Record Access Password successfully updated and rotated.');
+        $target = $request->input('redirect_to') === 'system-administration'
+            ? route('settings.system-administration')
+            : route('users.index');
+
+        return redirect()->to($target)->with('success', 'Record Access Password successfully updated and rotated.');
     }
 
     public function auditHistory(Request $request)
@@ -365,7 +374,7 @@ class UserController extends Controller
             return back()->with('error', 'You cannot delete your own account.');
         }
 
-        if ($user->role === 'admin' && $this->adminCount() <= 1) {
+        if ($user->isAdmin() && $this->adminCount() <= 1) {
             return back()->with('error',
                 'This is the only administrator account and cannot be deleted.');
         }
@@ -383,7 +392,7 @@ class UserController extends Controller
             return back()->with('error', 'You cannot deactivate your own account.');
         }
 
-        if ($user->role === 'admin' && $user->is_active && $this->adminCount() <= 1) {
+        if ($user->isAdmin() && $user->is_active && $this->adminCount() <= 1) {
             return back()->with('error', 'This is the only active administrator account and cannot be deactivated.');
         }
 
@@ -407,6 +416,6 @@ class UserController extends Controller
 
     private function adminCount(): int
     {
-        return User::where('role', 'admin')->where('is_active', true)->count();
+        return User::whereIn('role', Roles::ADMIN_ALIASES)->where('is_active', true)->count();
     }
 }

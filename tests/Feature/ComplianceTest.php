@@ -27,7 +27,7 @@ class ComplianceTest extends TestCase
 
     public function test_a_department_assignment_enrolls_everyone_in_it(): void
     {
-        [$admin] = $this->user('admin');
+        [$admin] = $this->user('hr_manager');
         $dept = $this->department('ICU');
         $a = $this->employee($dept, 'a@example.org');
         $b = $this->employee($dept, 'b@example.org');
@@ -56,7 +56,7 @@ class ComplianceTest extends TestCase
 
     public function test_assigning_does_not_disturb_an_existing_self_enrollment(): void
     {
-        [$admin] = $this->user('admin');
+        [$admin] = $this->user('hr_manager');
         $dept = $this->department('ICU');
         $employee = $this->employee($dept, 'self@example.org');
         $course = $this->course();
@@ -183,7 +183,7 @@ class ComplianceTest extends TestCase
 
     public function test_the_assignment_writes_one_audit_row(): void
     {
-        [$admin] = $this->user('admin');
+        [$admin] = $this->user('hr_manager');
         $dept = $this->department('ICU');
         $this->employee($dept, 'a@example.org');
 
@@ -202,7 +202,7 @@ class ComplianceTest extends TestCase
 
     public function test_a_role_assignment_reaches_that_role_across_departments(): void
     {
-        [$admin] = $this->user('admin');
+        [$admin] = $this->user('hr_manager');
         $nurseRole = $this->role('Staff Nurse');
         $clerkRole = $this->role('Records Clerk');
 
@@ -249,7 +249,7 @@ class ComplianceTest extends TestCase
      */
     public function test_marking_an_assigned_enrollment_complete_moves_the_compliance_rate(): void
     {
-        [$admin] = $this->user('admin');
+        [$admin] = $this->user('hr_manager');
         $dept = $this->department('ICU');
         $finisher = $this->employee($dept, 'finisher@example.org');
         $this->employee($dept, 'laggard@example.org');
@@ -289,7 +289,7 @@ class ComplianceTest extends TestCase
      */
     public function test_completing_a_course_credits_verified_cpd_a_renewal_cycle_counts(): void
     {
-        [$admin] = $this->user('admin');
+        [$admin] = $this->user('hr_manager');
         $employee = $this->employee($this->department('ICU'), 'credited@example.org');
         $course = $this->course();
 
@@ -363,7 +363,7 @@ class ComplianceTest extends TestCase
     /** Recording the same completion twice must not bank the hours twice. */
     public function test_completing_the_same_enrollment_twice_is_refused(): void
     {
-        [$admin] = $this->user('admin');
+        [$admin] = $this->user('hr_manager');
         $employee = $this->employee($this->department('ICU'), 'twice@example.org');
         $enrollment = $this->enrollment($employee, $this->course());
 
@@ -376,7 +376,7 @@ class ComplianceTest extends TestCase
 
     public function test_reopening_withdraws_the_completion_and_its_cpd_credit(): void
     {
-        [$admin] = $this->user('admin');
+        [$admin] = $this->user('hr_manager');
         $employee = $this->employee($this->department('ICU'), 'undo@example.org');
         $enrollment = $this->enrollment($employee, $this->course());
 
@@ -531,7 +531,7 @@ class ComplianceTest extends TestCase
 
     public function test_every_compliance_page_works_for_an_employee_with_no_login(): void
     {
-        [$admin] = $this->user('admin');
+        [$admin] = $this->user('hr_manager');
         $dept = $this->department('ICU');
 
         // Proxy-tracked: an employee record with nothing in `users` behind it.
@@ -577,7 +577,7 @@ class ComplianceTest extends TestCase
      */
     public function test_the_accreditation_report_reports_against_the_standard_on_the_category(): void
     {
-        [$admin] = $this->user('admin');
+        [$admin] = $this->user('hr_manager');
         $employee = $this->employee($this->department('ICU'), 'assessed@example.org', null, [
             'last_name' => 'Standardcase',
         ]);
@@ -596,7 +596,7 @@ class ComplianceTest extends TestCase
 
     public function test_the_accreditation_report_filters_by_department_and_role(): void
     {
-        [$admin] = $this->user('admin');
+        [$admin] = $this->user('hr_manager');
         $nurseRole = $this->role('Staff Nurse');
         $icu = $this->department('ICU');
 

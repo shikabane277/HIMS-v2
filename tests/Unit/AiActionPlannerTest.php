@@ -33,7 +33,7 @@ class AiActionPlannerTest extends TestCase
     {
         parent::setUp();
 
-        $this->admin = new User(['role' => 'admin']);
+        $this->admin = new User(['role' => 'hr_manager']);
     }
 
     /** A provider that returns a canned reply and counts how often it was asked. */
@@ -184,7 +184,7 @@ class AiActionPlannerTest extends TestCase
 
         // The same reply from an admin is honoured, so the refusals above are
         // about the role and not about the reply being unparseable.
-        $this->assertNotNull($planner->plan('Delete the user bob', $this->admin));
+        $this->assertNotNull($planner->plan('Delete the user bob', new User(['role' => 'admin'])));
     }
 
     /**

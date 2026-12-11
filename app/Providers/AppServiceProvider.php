@@ -98,83 +98,57 @@ class AppServiceProvider extends ServiceProvider
      */
     private function registerGates(): void
     {
-        // Account and organisation administration.
-        Gate::define('manage-users', fn ($user) => $user->isAdmin());
-        Gate::define('manage-departments', fn ($user) => $user->hasRole('admin', 'hr_manager'));
+        // A system administrator runs the platform, not the people in it.
+        Gate::define('system.manage', fn ($user) => $user->isAdmin());
 
-        // Employee records: HR owns the master data, supervisors read their own team.
-        Gate::define('manage-employees', fn ($user) => $user->hasRole('admin', 'hr_manager'));
+        // Account administration (platform operator only).
+        Gate::define('manage-users', fn ($user) => $user->isAdmin());
+
+        // Organisation & employee records: HR owns the master data;
+        // System Administrator and supervisors hold read-only visibility.
+        Gate::define('manage-departments', fn ($user) => $user->hasRole('hr_manager'));
+        Gate::define('view-departments', fn ($user) => $user->hasRole('admin', 'hr_manager'));
+        Gate::define('manage-employees', fn ($user) => $user->hasRole('hr_manager'));
         Gate::define('view-employees', fn ($user) => $user->hasRole('admin', 'hr_manager', 'supervisor'));
 
-        // Performance: department heads run reviews for their own people.
-        //
-        // These two are the coarse door — they decide who sees the review
-        // screens at all. They do NOT decide who may write a given review:
-        // that is identity, checked per-record in PerformanceController against
-        // employees.supervisor_id, because holding a role says nothing about
-        // whether a particular person answers to you.
-        Gate::define('manage-performance', fn ($user) => $user->hasRole('admin', 'hr_manager', 'supervisor'));
-
-        // Trainees (students, interns, orientees) are not in review cycles —
-        // they are evaluated through their preceptor and competency sign-off.
+        // Performance: HR Managers and department heads run reviews for staff.
+        // System Administrators have org-wide read-only visibility, blocked from workforce writes.
+        Gate::define('manage-performance', fn ($user) => $user->hasRole('hr_manager', 'supervisor'));
         Gate::define('view-performance', fn ($user) => ! $user->isTrainee() && ! $user->isTrainingOfficer());
-        Gate::define('manage-review-cycles', fn ($user) => $user->hasRole('admin', 'hr_manager'));
+        Gate::define('manage-review-cycles', fn ($user) => $user->hasRole('hr_manager'));
 
-        // Competency assessment and credential verification.
-        Gate::define('manage-competency', fn ($user) => $user->hasRole('admin', 'hr_manager', 'supervisor'));
-
-        // The framework itself — the domains, and the categories and
-        // competencies beneath them — is narrower than assessing against it: a
-        // supervisor rates their ward against the framework but does not get to
-        // redraw it. Mirrors the `role:admin,hr_manager` band the domain routes
-        // already carry. It exists because a modal a supervisor can open is a
-        // modal they can fill in and submit; the full-page form it replaced at
-        // least refused them at the door, before they typed anything.
-        Gate::define('manage-competency-framework', fn ($user) => $user->hasRole('admin', 'hr_manager'));
+        // Competency assessment, credential verification, and framework authoring.
+        Gate::define('manage-competency', fn ($user) => $user->hasRole('hr_manager', 'supervisor'));
+        Gate::define('manage-competency-framework', fn ($user) => $user->hasRole('hr_manager'));
 
         // Course/pathway authoring and training scheduling.
-        // The Training Officer owns the learning programme hospital-wide.
-        Gate::define('manage-learning', fn ($user) => $user->hasRole('admin', 'hr_manager', 'training_officer'));
-        Gate::define('manage-training', fn ($user) => $user->hasRole('admin', 'hr_manager', 'training_officer', 'supervisor'));
+        // HR Managers and Training Officers own the learning programme hospital-wide.
+        Gate::define('manage-learning', fn ($user) => $user->hasRole('hr_manager', 'training_officer'));
+        Gate::define('manage-training', fn ($user) => $user->hasRole('hr_manager', 'training_officer', 'supervisor'));
 
         // Attendance: training managers, or the instructor of that session
-        // (any account — a staff nurse teaching BLS marks her own class).
+        // (any non-admin employee — a staff nurse teaching BLS marks her own class).
         Gate::define('take-attendance', fn ($user, $session) => $user->can('manage-training')
-            || ($user->employee_id && $session && $session->instructor_id === $user->employee_id));
+            || (! $user->isAdmin() && $user->employee_id && $session && $session->instructor_id === $user->employee_id));
 
-        // The venue register is narrower than scheduling into it: a supervisor
-        // books a room for their ward's session but does not get to add rooms to
-        // the hospital's facility list. Mirrors the `role:admin,hr_manager` band
-        // the venue route already carries. Same reason as the competency
-        // framework gate — the Venues page is open to every role, so the trigger
-        // that opens the modal needs the check the deleted GET page got for free
-        // from its route.
-        Gate::define('manage-venues', fn ($user) => $user->hasRole('admin', 'hr_manager', 'training_officer'));
+        Gate::define('manage-venues', fn ($user) => $user->hasRole('hr_manager', 'training_officer'));
+        Gate::define('record-completion', fn ($user) => $user->hasRole('hr_manager', 'training_officer', 'supervisor'));
 
-        // Recording that somebody finished a course. Wider than manage-learning
-        // (a supervisor knows who on their ward has done the fire drill) but
-        // deliberately excludes staff: completion is a statement about a person,
-        // so nobody self-certifies. Mirrors the session check-in rule.
-        Gate::define('record-completion', fn ($user) => $user->hasRole('admin', 'hr_manager', 'training_officer', 'supervisor'));
-
-        // Compliance oversight: supervisors see their own department's standing,
-        // HR/admin set the policy behind it and read the hospital-wide reports.
+        // Compliance oversight: System Admin & supervisors read; HR/Training Officers manage policy.
         Gate::define('view-compliance', fn ($user) => $user->hasRole('admin', 'hr_manager', 'training_officer', 'supervisor'));
-        Gate::define('manage-compliance', fn ($user) => $user->hasRole('admin', 'hr_manager', 'training_officer'));
+        Gate::define('manage-compliance', fn ($user) => $user->hasRole('hr_manager', 'training_officer'));
 
-        // Succession planning is deliberately narrow.
-        Gate::define('manage-succession', fn ($user) => $user->hasRole('admin', 'hr_manager'));
+        // Succession planning: HR manages; System Admin and supervisors read.
+        Gate::define('manage-succession', fn ($user) => $user->hasRole('hr_manager'));
         Gate::define('view-succession', fn ($user) => $user->hasRole('admin', 'hr_manager', 'supervisor'));
 
-        // Posting is peer-to-peer and open to every signed-in role. Badge
-        // governance and moderation are institutional responsibilities.
-        Gate::define('manage-recognition', fn ($user) => $user->hasRole('admin', 'hr_manager'));
+        // Social recognition governance and moderation belong to HR Managers.
+        Gate::define('manage-recognition', fn ($user) => $user->hasRole('hr_manager'));
 
-        // Audit payloads can contain performance, succession and confidential
-        // case state, so only the roles responsible for investigations read it.
+        // Compliance & security visibility: System Admin + HR read audit history.
         Gate::define('view-audit-history', fn ($user) => $user->hasRole('admin', 'hr_manager'));
 
-        // Organisation-wide analytics vs. own-department analytics.
+        // Organisation-wide analytics vs. own-department analytics (read-only).
         Gate::define('view-org-analytics', fn ($user) => $user->hasRole('admin', 'hr_manager'));
 
         // The AI gap analysis reads across employee performance data.

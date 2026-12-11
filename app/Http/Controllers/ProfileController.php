@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
 use App\Support\AuditTrail;
+use App\Support\SystemSettings;
 use App\Support\TotpService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -476,7 +477,7 @@ class ProfileController extends Controller
         // If ZipArchive is available, bundle all CSV files into a single zip archive
         if (class_exists('ZipArchive')) {
             $zipTempPath = tempnam(sys_get_temp_dir(), 'hims_csv_');
-            $zip = new ZipArchive();
+            $zip = new ZipArchive;
             if ($zip->open($zipTempPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) === true) {
                 foreach ($csvFiles as $filename => $csvContent) {
                     $zip->addFromString($filename, $csvContent);
@@ -510,7 +511,7 @@ class ProfileController extends Controller
     {
         $handle = fopen('php://memory', 'r+');
         // UTF-8 BOM so Excel opens accents and symbols cleanly
-        fputs($handle, "\xEF\xBB\xBF");
+        fwrite($handle, "\xEF\xBB\xBF");
         foreach ($rows as $row) {
             fputcsv($handle, $row);
         }
@@ -614,7 +615,12 @@ class ProfileController extends Controller
         ]);
 
         $user = $request->user();
+        if (SystemSettings::roleRequiresAuthenticator($user->role)) {
+            return back()->with('error', 'Authenticator App 2FA is enforced for your role by System Administration and cannot be disabled.');
+        }
+
         $user->totp_secret = null;
+        $user->totp_consumed_counter = null;
         $user->save();
 
         AuditTrail::record('totp_2fa_disabled', 'users', (string) $user->id);

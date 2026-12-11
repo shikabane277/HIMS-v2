@@ -218,7 +218,7 @@ class CompetencyController extends Controller
 
     public function syncHr(Request $request, HrIntegrationService $hrService)
     {
-        abort_unless(auth()->user()->can('manage-competency'), 403);
+        abort_unless(auth()->user()->hasRole('admin', 'hr_manager'), 403);
 
         $system = $request->input('system', 'all');
         $result = $hrService->sync($system);
@@ -232,7 +232,7 @@ class CompetencyController extends Controller
 
     public function updateIntegration(Request $request, $id, HrIntegrationService $hrService)
     {
-        abort_unless(auth()->user()->hasRole('admin', 'hr_manager'), 403);
+        abort_unless(auth()->user()->isAdmin(), 403);
 
         $request->validate([
             'base_url' => [

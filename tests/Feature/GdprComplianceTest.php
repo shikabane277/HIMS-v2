@@ -96,7 +96,7 @@ class GdprComplianceTest extends TestCase
         $response->assertOk()->assertJsonPath('ok', true);
 
         $this->assertDatabaseHas('system_settings', [
-            'key' => 'gdpr_consent_user_' . $user->id,
+            'key' => 'gdpr_consent_user_'.$user->id,
         ]);
 
         $this->assertDatabaseHas('audit_trails', [
@@ -146,7 +146,7 @@ class GdprComplianceTest extends TestCase
 
     public function test_admin_can_anonymize_terminated_employee_pii_under_gdpr_article_17(): void
     {
-        $admin = User::factory()->create(['role' => 'admin']);
+        $hrManager = User::factory()->create(['role' => 'hr_manager']);
 
         $deptId = (string) Str::uuid();
         DB::table('departments')->insert([
@@ -181,7 +181,7 @@ class GdprComplianceTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $response = $this->actingAs($admin)->post(route('employees.anonymize', $empId));
+        $response = $this->actingAs($hrManager)->post(route('employees.anonymize', $empId));
         $response->assertRedirect(route('employees.show', $empId));
 
         $updated = DB::table('employees')->where('employee_id', $empId)->first();
@@ -198,7 +198,7 @@ class GdprComplianceTest extends TestCase
 
     public function test_active_employee_cannot_be_anonymized(): void
     {
-        $admin = User::factory()->create(['role' => 'admin']);
+        $hrManager = User::factory()->create(['role' => 'hr_manager']);
 
         $deptId = (string) Str::uuid();
         DB::table('departments')->insert([
@@ -232,7 +232,7 @@ class GdprComplianceTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $this->actingAs($admin)->post(route('employees.anonymize', $empId))
+        $this->actingAs($hrManager)->post(route('employees.anonymize', $empId))
             ->assertSessionHas('error');
 
         $this->assertSame(
@@ -298,4 +298,3 @@ class GdprComplianceTest extends TestCase
         ]);
     }
 }
-

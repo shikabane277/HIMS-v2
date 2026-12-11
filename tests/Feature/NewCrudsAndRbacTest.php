@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Services\Ai\AiActionRegistry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -19,6 +20,10 @@ class NewCrudsAndRbacTest extends TestCase
     private string $adminEmpId;
 
     private User $adminUser;
+
+    private string $hrEmpId;
+
+    private User $hrUser;
 
     private string $supervisorEmpId;
 
@@ -45,6 +50,9 @@ class NewCrudsAndRbacTest extends TestCase
         $this->adminEmpId = $this->createEmployee('Super', 'Admin', 'admin@hospital.test');
         $this->adminUser = $this->createUser('admin', $this->adminEmpId);
 
+        $this->hrEmpId = $this->createEmployee('HR', 'Manager', 'hr@hospital.test');
+        $this->hrUser = $this->createUser('hr_manager', $this->hrEmpId);
+
         $this->supervisorEmpId = $this->createEmployee('Head', 'Nurse', 'supervisor@hospital.test');
         $this->supervisorUser = $this->createUser('supervisor', $this->supervisorEmpId);
 
@@ -67,7 +75,7 @@ class NewCrudsAndRbacTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        // Staff / Supervisor cannot update
+        // Staff / Supervisor / System Admin cannot update (HR workflow is read-only for System Admin)
         $this->actingAs($this->staffUser)
             ->put(route('training.venues.update', $venueId), [
                 'venue_name' => 'Renamed Auditorium',
@@ -75,8 +83,15 @@ class NewCrudsAndRbacTest extends TestCase
             ])
             ->assertStatus(403);
 
-        // Admin can update
         $this->actingAs($this->adminUser)
+            ->put(route('training.venues.update', $venueId), [
+                'venue_name' => 'Renamed Auditorium',
+                'capacity' => 120,
+            ])
+            ->assertStatus(403);
+
+        // HR Manager can update
+        $this->actingAs($this->hrUser)
             ->put(route('training.venues.update', $venueId), [
                 'venue_name' => 'Renamed Auditorium',
                 'building' => 'North Wing',
@@ -109,8 +124,8 @@ class NewCrudsAndRbacTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        // Deleting when in use is prevented
-        $this->actingAs($this->adminUser)
+        // Deleting when in use is prevented (HR Manager)
+        $this->actingAs($this->hrUser)
             ->delete(route('training.venues.destroy', $venueId))
             ->assertSessionHas('error');
 
@@ -119,7 +134,7 @@ class NewCrudsAndRbacTest extends TestCase
         // Remove session and delete venue succeeds
         DB::table('training_sessions')->where('session_id', $sessionId)->delete();
 
-        $this->actingAs($this->adminUser)
+        $this->actingAs($this->hrUser)
             ->delete(route('training.venues.destroy', $venueId))
             ->assertSessionHas('success');
 
@@ -137,7 +152,7 @@ class NewCrudsAndRbacTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        // Staff / supervisor cannot update or delete
+        // Staff / supervisor / System Admin cannot update or delete domains
         $this->actingAs($this->staffUser)
             ->put(route('competency.domains.update', $domainId), [
                 'domain_name' => 'Updated Safety',
@@ -148,8 +163,14 @@ class NewCrudsAndRbacTest extends TestCase
             ->delete(route('competency.domains.destroy', $domainId))
             ->assertStatus(403);
 
-        // Admin updates domain
         $this->actingAs($this->adminUser)
+            ->put(route('competency.domains.update', $domainId), [
+                'domain_name' => 'Updated Safety',
+            ])
+            ->assertStatus(403);
+
+        // HR Manager updates domain
+        $this->actingAs($this->hrUser)
             ->from(route('competency.index'))
             ->put(route('competency.domains.update', $domainId), [
                 'domain_name' => 'Updated Clinical Safety',
@@ -173,7 +194,7 @@ class NewCrudsAndRbacTest extends TestCase
         ]);
 
         // Deleting when categories exist is prevented
-        $this->actingAs($this->adminUser)
+        $this->actingAs($this->hrUser)
             ->delete(route('competency.domains.destroy', $domainId))
             ->assertSessionHas('error');
 
@@ -182,7 +203,7 @@ class NewCrudsAndRbacTest extends TestCase
         // Remove category, delete domain succeeds
         DB::table('competency_categories')->where('category_id', $catId)->delete();
 
-        $this->actingAs($this->adminUser)
+        $this->actingAs($this->hrUser)
             ->delete(route('competency.domains.destroy', $domainId))
             ->assertSessionHas('success');
 
@@ -225,14 +246,23 @@ class NewCrudsAndRbacTest extends TestCase
             ->get(route('competency.role-requirements.index'))
             ->assertStatus(403);
 
-        // Admin views role requirements index
+        // Admin views role requirements index (read-only), cannot store
         $this->actingAs($this->adminUser)
             ->get(route('competency.role-requirements.index'))
             ->assertStatus(200)
             ->assertSee('Role Competency Requirements');
 
-        // Admin creates role requirement
         $this->actingAs($this->adminUser)
+            ->post(route('competency.role-requirements.store'), [
+                'role_id' => $this->roleId,
+                'competency_id' => $compId,
+                'minimum_proficiency' => 4,
+                'is_critical' => 1,
+            ])
+            ->assertStatus(403);
+
+        // HR Manager creates role requirement
+        $this->actingAs($this->hrUser)
             ->post(route('competency.role-requirements.store'), [
                 'role_id' => $this->roleId,
                 'competency_id' => $compId,
@@ -250,8 +280,8 @@ class NewCrudsAndRbacTest extends TestCase
         $this->assertEquals(4, $requirement->minimum_proficiency);
         $this->assertEquals(1, $requirement->is_critical);
 
-        // Admin updates role requirement
-        $this->actingAs($this->adminUser)
+        // HR Manager updates role requirement
+        $this->actingAs($this->hrUser)
             ->put(route('competency.role-requirements.update', $requirement->id), [
                 'minimum_proficiency' => 5,
                 'is_critical' => 0,
@@ -264,8 +294,8 @@ class NewCrudsAndRbacTest extends TestCase
             'is_critical' => 0,
         ]);
 
-        // Admin deletes role requirement
-        $this->actingAs($this->adminUser)
+        // HR Manager deletes role requirement
+        $this->actingAs($this->hrUser)
             ->delete(route('competency.role-requirements.destroy', $requirement->id))
             ->assertSessionHas('success');
 
@@ -278,12 +308,16 @@ class NewCrudsAndRbacTest extends TestCase
     {
         $newDeptId = $this->createDepartment('Radiology');
 
-        // Staff cannot delete; department update route no longer exists
+        // Staff and System Admin cannot delete; department update route no longer exists
         $this->actingAs($this->staffUser)
             ->delete(route('departments.destroy', $newDeptId))
             ->assertStatus(403);
 
         $this->actingAs($this->adminUser)
+            ->delete(route('departments.destroy', $newDeptId))
+            ->assertStatus(403);
+
+        $this->actingAs($this->hrUser)
             ->put('/departments/'.$newDeptId, ['name' => 'Advanced Radiology'])
             ->assertStatus(405);
 
@@ -293,7 +327,7 @@ class NewCrudsAndRbacTest extends TestCase
         ]);
 
         // Attempt delete department with staff
-        $this->actingAs($this->adminUser)
+        $this->actingAs($this->hrUser)
             ->delete(route('departments.destroy', $newDeptId))
             ->assertSessionHas('error');
 
@@ -303,7 +337,7 @@ class NewCrudsAndRbacTest extends TestCase
         DB::table('employees')->where('employee_id', $empId)->update(['department_id' => $this->deptId]);
 
         // Now delete succeeds
-        $this->actingAs($this->adminUser)
+        $this->actingAs($this->hrUser)
             ->delete(route('departments.destroy', $newDeptId))
             ->assertSessionHas('success');
 
@@ -480,8 +514,15 @@ class NewCrudsAndRbacTest extends TestCase
             ->assertDontSee('data-modal-open="courseCreateModal"', false)
             ->assertDontSee('data-modal-open="pathwayCreateModal"', false);
 
-        // Admin viewing learning.index DOES see New Course and New Pathway
+        // System Admin viewing learning.index is read-only (does NOT see New Course or New Pathway)
         $this->actingAs($this->adminUser)
+            ->get(route('learning.index'))
+            ->assertOk()
+            ->assertDontSee('data-modal-open="courseCreateModal"', false)
+            ->assertDontSee('data-modal-open="pathwayCreateModal"', false);
+
+        // HR Manager viewing learning.index DOES see New Course and New Pathway
+        $this->actingAs($this->hrUser)
             ->get(route('learning.index'))
             ->assertSee('data-modal-open="courseCreateModal"', false)
             ->assertSee('data-modal-open="pathwayCreateModal"', false);
@@ -515,7 +556,7 @@ class NewCrudsAndRbacTest extends TestCase
 
     public function test_review_cycles_filter_uses_effective_status_and_department_create_is_removed(): void
     {
-        $this->assertArrayNotHasKey('department.create', \App\Services\Ai\AiActionRegistry::availableTo($this->adminUser));
+        $this->assertArrayNotHasKey('department.create', AiActionRegistry::availableTo($this->adminUser));
         $this->actingAs($this->adminUser)->post('/departments', ['name' => 'No Manual Dept'])->assertStatus(405);
 
         $activeId = (string) Str::uuid();

@@ -141,7 +141,7 @@ class AiTypoRecoveryTest extends TestCase
     public function test_a_misspelt_verb_still_reaches_the_planner_and_the_action_runs(): void
     {
         $spy = $this->planningProvider($this->cyclePlan());
-        $admin = $this->linkedUser('admin', 'admin@hospital.test');
+        $admin = $this->linkedUser('hr_manager', 'hr@hospital.test');
 
         $response = $this->actingAs($admin)
             ->postJson('/ai/query', ['query' => 'Crate a 2027 annual review cycle'])
@@ -163,7 +163,7 @@ class AiTypoRecoveryTest extends TestCase
     public function test_the_reading_is_stated_in_the_stored_reply_not_only_the_response(): void
     {
         $this->planningProvider($this->cyclePlan());
-        $admin = $this->linkedUser('admin', 'admin@hospital.test');
+        $admin = $this->linkedUser('hr_manager', 'hr@hospital.test');
 
         $sessionId = $this->actingAs($admin)
             ->postJson('/ai/query', ['query' => 'Crate a 2027 annual review cycle'])
@@ -183,7 +183,7 @@ class AiTypoRecoveryTest extends TestCase
     public function test_the_audit_keeps_both_the_words_typed_and_the_reading_acted_on(): void
     {
         $this->planningProvider($this->cyclePlan());
-        $admin = $this->linkedUser('admin', 'admin@hospital.test');
+        $admin = $this->linkedUser('hr_manager', 'hr@hospital.test');
 
         $this->actingAs($admin)
             ->postJson('/ai/query', ['query' => 'Crate a 2027 annual review cycle'])
@@ -201,7 +201,7 @@ class AiTypoRecoveryTest extends TestCase
     public function test_a_correctly_spelt_instruction_records_no_correction(): void
     {
         $this->planningProvider($this->cyclePlan());
-        $admin = $this->linkedUser('admin', 'admin@hospital.test');
+        $admin = $this->linkedUser('hr_manager', 'hr@hospital.test');
 
         $response = $this->actingAs($admin)
             ->postJson('/ai/query', ['query' => 'Create a 2027 annual review cycle'])
@@ -225,7 +225,7 @@ class AiTypoRecoveryTest extends TestCase
     public function test_a_question_reaches_the_provider_exactly_as_it_was_typed(): void
     {
         $spy = $this->planningProvider('The credentials page lists them.');
-        $admin = $this->linkedUser('admin', 'admin@hospital.test');
+        $admin = $this->linkedUser('hr_manager', 'hr@hospital.test');
 
         $response = $this->actingAs($admin)
             ->postJson('/ai/query', ['query' => 'where are the credentails'])
@@ -296,7 +296,7 @@ class AiTypoRecoveryTest extends TestCase
      */
     public function test_an_unresolvable_name_is_answered_with_the_nearest_real_record(): void
     {
-        $admin = $this->linkedUser('admin', 'admin@hospital.test');
+        $admin = $this->linkedUser('hr_manager', 'hr@hospital.test');
 
         $this->seedCycle($admin, '2026 Annual Performance Review');
 
@@ -326,7 +326,7 @@ class AiTypoRecoveryTest extends TestCase
 
     public function test_nothing_close_enough_yields_no_suggestion_rather_than_a_wrong_one(): void
     {
-        $admin = $this->linkedUser('admin', 'admin@hospital.test');
+        $admin = $this->linkedUser('hr_manager', 'hr@hospital.test');
 
         $this->seedCycle($admin, '2026 Annual Performance Review');
 

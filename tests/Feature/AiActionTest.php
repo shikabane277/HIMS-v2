@@ -119,7 +119,7 @@ class AiActionTest extends TestCase
     public function test_an_admin_can_create_a_review_cycle_by_asking(): void
     {
         $this->planningProvider($this->cyclePlan());
-        $admin = $this->linkedUser('admin', 'admin@hospital.test');
+        $admin = $this->linkedUser('hr_manager', 'hr1@hospital.test');
 
         $response = $this->actingAs($admin)
             ->postJson('/ai/query', ['query' => 'Create a 2027 annual review cycle for the whole year'])
@@ -149,7 +149,7 @@ class AiActionTest extends TestCase
     public function test_a_performed_action_writes_an_audit_row(): void
     {
         $this->planningProvider($this->cyclePlan());
-        $admin = $this->linkedUser('admin', 'admin@hospital.test');
+        $admin = $this->linkedUser('hr_manager', 'hr1@hospital.test');
 
         $this->actingAs($admin)
             ->postJson('/ai/query', ['query' => 'Create a 2027 annual review cycle'])
@@ -187,7 +187,7 @@ class AiActionTest extends TestCase
     public function test_the_action_result_is_part_of_the_transcript(): void
     {
         $this->planningProvider($this->cyclePlan());
-        $admin = $this->linkedUser('admin', 'admin@hospital.test');
+        $admin = $this->linkedUser('hr_manager', 'hr1@hospital.test');
 
         $sessionId = $this->actingAs($admin)
             ->postJson('/ai/query', ['query' => 'Create a 2027 annual review cycle'])
@@ -213,7 +213,7 @@ class AiActionTest extends TestCase
 
         $this->planningProvider($plan);
 
-        $response = $this->actingAs($this->linkedUser('admin', 'admin@hospital.test'))
+        $response = $this->actingAs($this->linkedUser('hr_manager', 'hr2@hospital.test'))
             ->postJson('/ai/query', ['query' => 'Create a 2027 annual review cycle'])
             ->assertOk()
             ->assertJsonPath('action_status', 'error');
@@ -233,7 +233,7 @@ class AiActionTest extends TestCase
             'summary' => 'Create a review cycle.',
         ]);
 
-        $response = $this->actingAs($this->linkedUser('admin', 'admin@hospital.test'))
+        $response = $this->actingAs($this->linkedUser('hr_manager', 'hr2@hospital.test'))
             ->postJson('/ai/query', ['query' => 'Create a new review cycle'])
             ->assertOk()
             ->assertJsonPath('action_status', null);
@@ -495,7 +495,7 @@ class AiActionTest extends TestCase
     {
         $this->planningProvider('{"action":"none"}');
 
-        $response = $this->actingAs($this->linkedUser('admin', 'admin@hospital.test'))
+        $response = $this->actingAs($this->linkedUser('hr_manager', 'hr2@hospital.test'))
             ->postJson('/ai/query', ['query' => 'How do I create a review cycle?'])
             ->assertOk()
             ->assertJsonPath('action_status', null)
@@ -578,8 +578,8 @@ class AiActionTest extends TestCase
      */
     public function test_a_one_field_update_keeps_every_other_field(): void
     {
-        $admin = $this->linkedUser('admin', 'admin@hospital.test');
-        $employee = DB::table('employees')->where('email', 'admin@hospital.test')->first();
+        $admin = $this->linkedUser('hr_manager', 'hr1@hospital.test');
+        $employee = DB::table('employees')->where('email', 'hr1@hospital.test')->first();
 
         $cycleId = (string) Str::uuid();
         DB::table('review_cycles')->insert([
@@ -623,8 +623,8 @@ class AiActionTest extends TestCase
     /** Pre-filling must not let the model reach a column the registry hides. */
     public function test_prefill_does_not_widen_the_whitelist(): void
     {
-        $admin = $this->linkedUser('admin', 'admin@hospital.test');
-        $employee = DB::table('employees')->where('email', 'admin@hospital.test')->first();
+        $admin = $this->linkedUser('hr_manager', 'hr1@hospital.test');
+        $employee = DB::table('employees')->where('email', 'hr1@hospital.test')->first();
 
         $cycleId = (string) Str::uuid();
         DB::table('review_cycles')->insert([

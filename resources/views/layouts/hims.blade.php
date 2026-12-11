@@ -83,8 +83,8 @@
         </a>
         @endcan
 
-        @canany(['view-employees','manage-departments','manage-users'])
-        <div class="sidebar-section-label">Admin</div>
+        @canany(['view-employees','view-departments','view-audit-history','system.manage'])
+        <div class="sidebar-section-label">Admin &amp; Directory</div>
         @can('view-employees')
         {{-- Excludes employees.progression*, which has its own entry above. --}}
         <a href="{{ route('employees.index') }}" class="sidebar-link {{ request()->routeIs('employees.*') && ! request()->routeIs('employees.progression*') ? 'active' : '' }}">
@@ -94,17 +94,33 @@
             @endif
         </a>
         @endcan
-        @can('manage-departments')
+        @can('view-departments')
         <a href="{{ route('departments.index') }}" class="sidebar-link {{ request()->routeIs('departments.*') ? 'active' : '' }}">
             <span class="nav-icon"><i class="bi bi-building"></i></span> Departments
         </a>
         @endcan
-        @can('manage-users')
-        <a href="{{ route('users.index') }}" class="sidebar-link {{ request()->routeIs('users.*') ? 'active' : '' }}">
-            <span class="nav-icon"><i class="bi bi-shield-lock"></i></span> Users & Access
+        @can('view-audit-history')
+        <a href="{{ route('audit-logs.index') }}" class="sidebar-link {{ request()->routeIs('audit-logs.*') ? 'active' : '' }}">
+            <span class="nav-icon"><i class="bi bi-journal-check"></i></span> Audit Logs
         </a>
         @endcan
         @endcanany
+
+        @can('system.manage')
+        <div class="sidebar-section-label">System Administration</div>
+        <a href="{{ route('settings.system-administration') }}" class="sidebar-link {{ request()->routeIs('settings.system-administration') ? 'active' : '' }}">
+            <span class="nav-icon"><i class="bi bi-sliders"></i></span> System Settings
+        </a>
+        <a href="{{ route('users.index') }}" class="sidebar-link {{ request()->routeIs('users.*') ? 'active' : '' }}">
+            <span class="nav-icon"><i class="bi bi-shield-lock"></i></span> Users & Access
+        </a>
+        <a href="{{ route('integrations.index') }}" class="sidebar-link {{ request()->routeIs('integrations.*') ? 'active' : '' }}">
+            <span class="nav-icon"><i class="bi bi-cpu"></i></span> Integrations
+        </a>
+        <a href="{{ route('system-connections.index') }}" class="sidebar-link {{ request()->routeIs('system-connections.*') ? 'active' : '' }}">
+            <span class="nav-icon"><i class="bi bi-diagram-3"></i></span> System Connections
+        </a>
+        @endcan
     </nav>
 
     <div class="sidebar-footer">

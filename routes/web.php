@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\AdminTwoFactorController;
 use App\Http\Controllers\AiController;
+use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\AwardController;
 use App\Http\Controllers\CompetencyController;
 use App\Http\Controllers\ComplianceController;
@@ -8,6 +10,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\GapAnalysisController;
 use App\Http\Controllers\GlobalSearchController;
+use App\Http\Controllers\IntegrationController;
 use App\Http\Controllers\LearningController;
 use App\Http\Controllers\PerformanceController;
 use App\Http\Controllers\ProfileController;
@@ -16,6 +19,8 @@ use App\Http\Controllers\RecognitionController;
 use App\Http\Controllers\RecordAccessController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SuccessionController;
+use App\Http\Controllers\SystemAdministrationController;
+use App\Http\Controllers\SystemConnectionsController;
 use App\Http\Controllers\TrainingController;
 use App\Http\Controllers\UserController;
 use App\Services\NotificationService;
@@ -82,7 +87,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         // AiActionRegistry reads to decide who may drive performance.review.status
         // from the assistant, so the role list here is load-bearing beyond the
         // routing.
-        Route::middleware('role:admin,hr_manager,supervisor')->group(function () {
+        Route::middleware('role:hr_manager,supervisor')->group(function () {
             Route::get('/reviews/create', [PerformanceController::class, 'createReview'])->name('reviews.create');
             Route::post('/reviews', [PerformanceController::class, 'storeReview'])->name('reviews.store');
             Route::get('/reviews/{id}/score', [PerformanceController::class, 'scoreReview'])->name('reviews.score');
@@ -101,10 +106,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/reviews/{id}', [PerformanceController::class, 'show'])->name('show');
 
         Route::prefix('cycles')->name('cycles.')->group(function () {
-            // Cycle administration is HR/admin only. Neither creating nor
-            // editing has a GET page — both open a modal on the index (and the
-            // Edit button also on the show page), posting straight to store/update.
-            Route::middleware('role:admin,hr_manager')->group(function () {
+            // Cycle administration is HR Manager only (System Admins are read-only).
+            Route::middleware('role:hr_manager')->group(function () {
                 Route::post('/', [PerformanceController::class, 'storeCycle'])->name('store');
                 Route::put('/{id}', [PerformanceController::class, 'updateCycle'])->name('update');
             });
@@ -114,11 +117,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->middleware('role:admin,hr_manager')
             ->name('payroll.sync');
 
-        Route::prefix('kpis')->name('kpis.')->middleware('role:admin,hr_manager')->group(function () {
-            Route::get('/', [PerformanceController::class, 'kpiIndex'])->name('index');
-            Route::post('/', [PerformanceController::class, 'kpiStore'])->name('store');
-            Route::put('/{id}', [PerformanceController::class, 'kpiUpdate'])->name('update');
-            Route::post('/{id}/toggle-status', [PerformanceController::class, 'kpiToggleStatus'])->name('toggle-status');
+        Route::prefix('kpis')->name('kpis.')->group(function () {
+            Route::get('/', [PerformanceController::class, 'kpiIndex'])
+                ->middleware('role:admin,hr_manager')
+                ->name('index');
+            Route::middleware('role:hr_manager')->group(function () {
+                Route::post('/', [PerformanceController::class, 'kpiStore'])->name('store');
+                Route::put('/{id}', [PerformanceController::class, 'kpiUpdate'])->name('update');
+                Route::post('/{id}/toggle-status', [PerformanceController::class, 'kpiToggleStatus'])->name('toggle-status');
+            });
         });
     });
 
@@ -127,28 +134,35 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/', [CompetencyController::class, 'index'])->name('index');
         Route::get('/credentials', [CompetencyController::class, 'credentialsIndex'])->name('credentials.index');
 
-        // Assessing staff and registering credentials is a supervisory action.
-        // Neither has a GET page: both open a modal on the competency index
-        // (Add Credential also on the credentials index) and post straight here.
-        Route::middleware('role:admin,hr_manager,supervisor')->group(function () {
-            Route::post('/sync', [CompetencyController::class, 'syncHr'])->name('sync');
-            Route::put('/integrations/{id}', [CompetencyController::class, 'updateIntegration'])->name('integrations.update');
+        // Integration sync & configuration belong to System Administrator.
+        Route::post('/sync', [CompetencyController::class, 'syncHr'])
+            ->middleware('role:admin,hr_manager')
+            ->name('sync');
+        Route::put('/integrations/{id}', [CompetencyController::class, 'updateIntegration'])
+            ->middleware('role:admin')
+            ->name('integrations.update');
+
+        // Assessing staff and registering credentials is a supervisory/HR action.
+        Route::middleware('role:hr_manager,supervisor')->group(function () {
             Route::post('/assessments', [CompetencyController::class, 'storeAssessment'])->name('assessments.store');
             Route::get('/credentials/import/template', [CompetencyController::class, 'downloadCredentialsTemplate'])->name('credentials.import.template');
             Route::post('/credentials/import', [CompetencyController::class, 'importCredentialsCsv'])->name('credentials.import');
             Route::post('/credentials', [CompetencyController::class, 'storeCredential'])->name('credentials.store');
         });
 
-        // The framework itself is HR/admin territory. Creating a domain is a
-        // modal on the Competency index (?new=domain), so there is no GET page.
-        Route::middleware('role:admin,hr_manager')->group(function () {
+        // Framework read screen stays open to admin (read-only) and hr_manager.
+        Route::get('/role-requirements', [CompetencyController::class, 'roleRequirementsIndex'])
+            ->middleware('role:admin,hr_manager')
+            ->name('role-requirements.index');
+
+        // Competency framework mutations are HR Manager only.
+        Route::middleware('role:hr_manager')->group(function () {
             Route::post('/domains', [CompetencyController::class, 'storeDomain'])->name('domains.store');
             Route::put('/domains/{id}', [CompetencyController::class, 'updateDomain'])->name('domains.update');
             Route::patch('/domains/{id}/toggle-status', [CompetencyController::class, 'toggleDomainStatus'])->name('domains.toggle-status');
             Route::delete('/domains/{id}', [CompetencyController::class, 'destroyDomain'])->name('domains.destroy');
 
             Route::post('/credentials/{id}/verify', [CompetencyController::class, 'verifyCredential'])->name('credentials.verify');
-            Route::get('/role-requirements', [CompetencyController::class, 'roleRequirementsIndex'])->name('role-requirements.index');
             Route::post('/role-requirements', [CompetencyController::class, 'storeRoleRequirement'])->name('role-requirements.store');
             Route::put('/role-requirements/{id}', [CompetencyController::class, 'updateRoleRequirement'])->name('role-requirements.update');
             Route::delete('/role-requirements/{id}', [CompetencyController::class, 'destroyRoleRequirement'])->name('role-requirements.destroy');
@@ -192,10 +206,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/certificates', fn () => redirect()->route('recognition.certificates.index'))->name('certificates.index');
         Route::get('/certificates/{code}', [LearningController::class, 'showCertificate'])->name('certificates.show');
 
-        // Authoring the catalogue is HR/admin and the Training Officer. Courses
-        // and pathways are created and edited from modals on the Learning index
-        // (New Pathway also from the pathways index), so none has a GET page.
-        Route::middleware('role:admin,hr_manager,training_officer')->group(function () {
+        // Authoring the catalogue is HR Manager and Training Officer only.
+        Route::middleware('role:hr_manager,training_officer')->group(function () {
             Route::post('/courses', [LearningController::class, 'storeCourse'])->name('courses.store');
             Route::put('/courses/{id}', [LearningController::class, 'updateCourse'])->name('courses.update');
             Route::post('/courses/{id}/toggle-status', [LearningController::class, 'toggleCourseStatus'])->name('courses.toggle-status');
@@ -212,11 +224,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 ->name('enrollments.reopen');
         });
 
-        // Recording a completion is supervisor-and-up, mirroring session
-        // check-in: it is a statement about somebody, so nobody self-certifies.
-        // The controller holds supervisors to their own direct reports.
+        // Recording a completion is supervisor-and-up (excluding platform admins).
         Route::post('/enrollments/{id}/complete', [LearningController::class, 'completeEnrollment'])
-            ->middleware('role:admin,hr_manager,training_officer,supervisor')
+            ->middleware('role:hr_manager,training_officer,supervisor')
             ->name('enrollments.complete');
 
         Route::post('/cpd', [LearningController::class, 'storeCpd'])->name('cpd.store');
@@ -226,25 +236,25 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/my-cycles', [ComplianceController::class, 'myCycles'])->name('cycles.mine');
 
         // ── The institutional half (was the `compliance` prefix) ──
-        // Supervisors get the read-only oversight pages, scoped to their own
-        // reporting line by scopeToVisibleEmployees(); HR/admin own the renewal
-        // rules and the hospital-wide reports. Served by ComplianceController,
-        // which keeps its name because it is still the hospital-facing half —
-        // only the URLs and the navigation moved.
         Route::middleware('role:admin,hr_manager,training_officer,supervisor')->group(function () {
             Route::get('/required', [ComplianceController::class, 'index'])->name('assignments.index');
-            Route::post('/required', [ComplianceController::class, 'storeAssignment'])->name('assignments.store');
             Route::get('/renewals', [ComplianceController::class, 'atRisk'])->name('renewals.index');
             Route::get('/accreditation', [ComplianceController::class, 'accreditationReport'])->name('accreditation');
         });
 
-        // Renewal rules set hospital-wide policy, and account coverage exposes
-        // login state — both HR/admin only.
+        Route::post('/required', [ComplianceController::class, 'storeAssignment'])
+            ->middleware('role:hr_manager,training_officer,supervisor')
+            ->name('assignments.store');
+
+        // Renewal rules & account coverage read screens stay open to admin (read-only).
         Route::middleware('role:admin,hr_manager,training_officer')->group(function () {
             Route::get('/renewals/rules', [ComplianceController::class, 'rulesIndex'])->name('renewals.rules');
+            Route::get('/accounts', [ComplianceController::class, 'accountCoverage'])->name('accounts');
+        });
+
+        Route::middleware('role:hr_manager,training_officer')->group(function () {
             Route::post('/renewals/rules', [ComplianceController::class, 'storeRule'])->name('renewals.rules.store');
             Route::post('/renewals/sync', [ComplianceController::class, 'syncCycles'])->name('renewals.sync');
-            Route::get('/accounts', [ComplianceController::class, 'accountCoverage'])->name('accounts');
         });
 
         // Wildcards last so they cannot swallow a literal sibling above.
@@ -254,33 +264,32 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
 
     // Backward-compatible names for bookmarks, integrations, and older tests.
-    // The Compliance sidebar was merged into Learning, but these aliases keep
-    // existing callers on the same controller and authorization rules.
     Route::prefix('compliance')->name('compliance.')->group(function () {
         Route::middleware('role:admin,hr_manager,training_officer,supervisor')->group(function () {
             Route::get('/required', [ComplianceController::class, 'index'])->name('index');
-            Route::post('/required', [ComplianceController::class, 'storeAssignment'])->name('assignments.store');
             Route::get('/renewals', [ComplianceController::class, 'atRisk'])->name('at-risk');
             Route::get('/accreditation', [ComplianceController::class, 'accreditationReport'])->name('accreditation');
             Route::get('/required/{id}', [ComplianceController::class, 'showAssignment'])->name('assignments.show');
         });
+        Route::post('/required', [ComplianceController::class, 'storeAssignment'])
+            ->middleware('role:hr_manager,training_officer,supervisor')
+            ->name('assignments.store');
         Route::middleware('role:admin,hr_manager,training_officer')->group(function () {
             Route::get('/accounts', [ComplianceController::class, 'accountCoverage'])->name('account-coverage');
             Route::get('/renewals/rules', [ComplianceController::class, 'rulesIndex'])->name('rules.index');
+        });
+        Route::middleware('role:hr_manager,training_officer')->group(function () {
             Route::post('/renewals/rules', [ComplianceController::class, 'storeRule'])->name('rules.store');
             Route::post('/renewals/sync', [ComplianceController::class, 'syncCycles'])->name('rules.sync');
         });
     });
 
     // ── Training Management ──────────────────────────────────
-    // All three forms here are modals on the pages they belong to — sessions and
-    // venues on their index (?new=session, ?new=venue), feedback on the session
-    // itself (?feedback=1) — so none of them has a GET route.
     Route::prefix('training')->name('training.')->group(function () {
         Route::get('/', [TrainingController::class, 'index'])->name('index');
         Route::get('/venues', [TrainingController::class, 'venuesIndex'])->name('venues.index');
 
-        Route::middleware('role:admin,hr_manager,training_officer,supervisor')->group(function () {
+        Route::middleware('role:hr_manager,training_officer,supervisor')->group(function () {
             Route::post('/sessions', [TrainingController::class, 'storeSession'])->name('sessions.store');
             Route::put('/sessions/{id}', [TrainingController::class, 'updateSession'])->name('sessions.update');
             Route::post('/sessions/{id}/reschedule', [TrainingController::class, 'rescheduleSession'])->name('sessions.reschedule');
@@ -288,10 +297,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         });
 
         // Attendance: the controller allows training managers and the
-        // session's own instructor (any account type) — see 'take-attendance'.
+        // session's own instructor (any non-admin employee) — see 'take-attendance'.
         Route::post('/sessions/{id}/checkin', [TrainingController::class, 'checkIn'])->name('sessions.checkin');
 
-        Route::middleware('role:admin,hr_manager,training_officer')->group(function () {
+        Route::middleware('role:hr_manager,training_officer')->group(function () {
             Route::post('/venues', [TrainingController::class, 'storeVenue'])->name('venues.store');
             Route::put('/venues/{id}', [TrainingController::class, 'updateVenue'])->name('venues.update');
             Route::delete('/venues/{id}', [TrainingController::class, 'destroyVenue'])->name('venues.destroy');
@@ -303,13 +312,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
 
     // ── Succession Planning ──────────────────────────────────
-    // Talent pipeline data is sensitive; staff have no access at all.
     Route::prefix('succession')->name('succession.')
         ->middleware('role:admin,hr_manager,supervisor')->group(function () {
             Route::get('/', [SuccessionController::class, 'index'])->name('index');
             Route::get('/positions', [SuccessionController::class, 'positionsIndex'])->name('positions.index');
 
-            Route::middleware('role:admin,hr_manager')->group(function () {
+            Route::middleware('role:hr_manager')->group(function () {
                 Route::get('/positions/create', [SuccessionController::class, 'createPosition'])->name('positions.create');
                 Route::post('/positions', [SuccessionController::class, 'storePosition'])->name('positions.store');
                 Route::post('/positions/{id}/review', [SuccessionController::class, 'reviewPosition'])->name('positions.review');
@@ -324,11 +332,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 Route::delete('/candidates/{id}', [SuccessionController::class, 'withdrawCandidate'])->name('candidates.withdraw');
             });
 
-            // Development milestones: supervisors maintain the plans for the people
-            // they have nominated, so these stay at the group's access level.
-            Route::post('/candidates/{id}/milestones', [SuccessionController::class, 'storeMilestone'])->name('milestones.store');
-            Route::put('/candidates/{id}/milestones/{pathId}', [SuccessionController::class, 'updateMilestone'])->name('milestones.update');
-            Route::delete('/candidates/{id}/milestones/{pathId}', [SuccessionController::class, 'destroyMilestone'])->name('milestones.destroy');
+            // Development milestones: HR Managers and supervisors maintain plans;
+            // System Administrators are read-only.
+            Route::middleware('role:hr_manager,supervisor')->group(function () {
+                Route::post('/candidates/{id}/milestones', [SuccessionController::class, 'storeMilestone'])->name('milestones.store');
+                Route::put('/candidates/{id}/milestones/{pathId}', [SuccessionController::class, 'updateMilestone'])->name('milestones.update');
+                Route::delete('/candidates/{id}/milestones/{pathId}', [SuccessionController::class, 'destroyMilestone'])->name('milestones.destroy');
+            });
 
             // Wildcards last so they cannot swallow /positions/create or /candidates/create.
             Route::get('/positions/{id}', [SuccessionController::class, 'showPosition'])->name('positions.show');
@@ -355,7 +365,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/posts/{postId}/react', [RecognitionController::class, 'react'])->name('react');
         Route::post('/posts/{postId}/comments', [RecognitionController::class, 'storeComment'])->name('comments.store');
 
-        Route::middleware('role:admin,hr_manager')->group(function () {
+        Route::middleware('role:hr_manager')->group(function () {
             Route::post('/certificates', [RecognitionCertificateController::class, 'store'])->name('certificates.store');
             Route::post('/certificates/{id}/revoke', [RecognitionCertificateController::class, 'revoke'])->name('certificates.revoke');
             Route::post('/badges', [RecognitionController::class, 'storeBadge'])->name('badges.store');
@@ -379,13 +389,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/my-progression', [EmployeeController::class, 'myProgression'])
         ->name('employees.progression.mine');
 
-    // Reading the directory needs a supervisory role; the controller further
-    // narrows a supervisor to their own department.
+    // Reading the directory needs a supervisory/admin/HR role; writes belong to HR Managers.
     Route::prefix('employees')->name('employees.')
         ->middleware('role:admin,hr_manager,supervisor')->group(function () {
             Route::get('/', [EmployeeController::class, 'index'])->name('index');
 
-            Route::middleware('role:admin,hr_manager')->group(function () {
+            Route::middleware('role:hr_manager')->group(function () {
                 Route::get('/manager-setup', [EmployeeController::class, 'managerSetup'])->name('manager-setup');
                 Route::get('/import/template', [EmployeeController::class, 'downloadTemplate'])->name('import.template');
                 Route::post('/import', [EmployeeController::class, 'importCsv'])->name('import');
@@ -430,7 +439,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 DB::table('departments')->where('department_id', $id)->delete();
 
                 return redirect()->route('departments.index')->with('success', 'Department deleted.');
-            })->name('destroy');
+            })->middleware('role:hr_manager')->name('destroy');
         });
 
     // ── AI ───────────────────────────────────────────────────
@@ -496,14 +505,51 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/compliance/export', [ReportController::class, 'exportComplianceCsv'])->name('compliance.export');
     });
 
-    // ── User Management ───────────────────────────────────────
-    // Creating logins and assigning roles is the keys to the kingdom.
-    // No detail page — user records are managed through index/create/edit only.
-    Route::resource('users', UserController::class)->except('show')->middleware('role:admin');
-    Route::post('/users/{id}/unlock', [UserController::class, 'unlockAccount'])->name('users.unlock')->middleware('role:admin');
-    Route::post('/users/{id}/toggle-active', [UserController::class, 'toggleActive'])->name('users.toggle-active')->middleware('role:admin');
-    Route::post('/settings/ai-data-sharing', [UserController::class, 'updateAiSettings'])->name('settings.ai-data-sharing')->middleware('role:admin');
-    Route::post('/settings/record-access-password', [UserController::class, 'updateRecordAccessPassword'])->name('settings.record-access-password')->middleware('role:admin');
+    // ── System Administration & User Management ───────────────
+    // "A system administrator runs the platform, not the people in it."
+    Route::middleware(['role:admin', 'can:system.manage'])->group(function () {
+        Route::resource('users', UserController::class)->except('show');
+        Route::post('/users/{id}/unlock', [UserController::class, 'unlockAccount'])->name('users.unlock');
+        Route::post('/users/{id}/toggle-active', [UserController::class, 'toggleActive'])->name('users.toggle-active');
+        Route::post('/users/{id}/reset-2fa', [AdminTwoFactorController::class, 'reset'])->name('users.reset-2fa');
+
+        Route::get('/settings/system-administration', [SystemAdministrationController::class, 'index'])
+            ->name('settings.system-administration');
+        Route::patch('/settings/system/two-factor-enforcement', [SystemAdministrationController::class, 'updateTwoFactorEnforcementSettings'])
+            ->name('settings.two-factor-enforcement.update');
+        Route::patch('/settings/system/notification-emails', [SystemAdministrationController::class, 'updateNotificationEmailSettings'])
+            ->name('settings.notification-emails.update');
+        Route::post('/settings/ai-data-sharing', [UserController::class, 'updateAiSettings'])
+            ->name('settings.ai-data-sharing');
+        Route::post('/settings/record-access-password', [UserController::class, 'updateRecordAccessPassword'])
+            ->name('settings.record-access-password');
+
+        Route::prefix('integrations')->name('integrations.')->group(function () {
+            Route::get('/', [IntegrationController::class, 'index'])->name('index');
+            Route::patch('/ai-settings', [IntegrationController::class, 'updateAiScheduling'])->name('ai-settings.update');
+            Route::post('/gemini/test', [IntegrationController::class, 'testGemini'])->name('gemini.test');
+        });
+
+        Route::prefix('system-connections')->name('system-connections.')->group(function () {
+            Route::get('/', [SystemConnectionsController::class, 'index'])->name('index');
+            Route::post('/hr1', [SystemConnectionsController::class, 'saveHr1'])->name('hr1.save');
+            Route::post('/hr1/sync', [SystemConnectionsController::class, 'syncHr1'])->name('hr1.sync');
+            Route::post('/test-hr1', [SystemConnectionsController::class, 'testHr1'])->name('hr1.test');
+            Route::post('/hr2', [SystemConnectionsController::class, 'saveHr2'])->name('hr2.save');
+            Route::post('/hr2/sync', [SystemConnectionsController::class, 'syncHr2'])->name('hr2.sync');
+            Route::post('/test-hr2', [SystemConnectionsController::class, 'testHr2'])->name('hr2.test');
+            Route::post('/payroll', [SystemConnectionsController::class, 'savePayroll'])->name('payroll.save');
+            Route::post('/payroll/sync', [SystemConnectionsController::class, 'syncPayroll'])->name('payroll.sync');
+            Route::post('/test-payroll', [SystemConnectionsController::class, 'testPayroll'])->name('payroll.test');
+        });
+
+        Route::get('/audit-logs/export', [AuditLogController::class, 'export'])->name('audit-logs.export');
+    });
+
+    Route::get('/audit-logs', [AuditLogController::class, 'index'])
+        ->middleware('role:admin,hr_manager')
+        ->name('audit-logs.index');
+
     Route::get('/record-access/prompt', [RecordAccessController::class, 'show'])->name('record-access.prompt');
     Route::post('/record-access/verify', [RecordAccessController::class, 'verify'])->middleware('throttle:10,1')->name('record-access.verify');
     Route::post('/record-access/unlock', [RecordAccessController::class, 'unlock'])->middleware('throttle:10,1')->name('record-access.unlock');

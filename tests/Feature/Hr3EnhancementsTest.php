@@ -148,7 +148,7 @@ class Hr3EnhancementsTest extends TestCase
         $regId = (string) Str::uuid();
         DB::table('training_registrations')->insert(['registration_id' => $regId, 'session_id' => $session, 'employee_id' => $emp, 'status' => 'registered']);
 
-        $admin = $this->user('admin');
+        $admin = $this->user('hr_manager');
         $this->actingAs($admin)->post(route('training.sessions.checkin', $session), ['registrations' => [$regId => 'attended']])->assertRedirect();
 
         $cpd = DB::table('cpd_records')->where('employee_id', $emp)->where('source_id', $session)->first();

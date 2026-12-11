@@ -15,7 +15,7 @@
             <i class="bi bi-patch-plus"></i> New Value Badge
         </button>
         @endcan
-        @if($currentEmployeeId)
+        @if($currentEmployeeId && ! auth()->user()?->isAdmin())
             @if($hasGivenToday)
             <button type="button" class="btn-hims btn-hims-outline" disabled title="You have already given recognition today. Limit is 1 per day.">
                 <i class="bi bi-check2-all text-success"></i> Recognition Given Today (1/1)
@@ -35,7 +35,9 @@
 @if(session('error'))
     <div class="hims-alert error mb-3" data-auto-dismiss><i class="bi bi-exclamation-circle-fill"></i> {{ session('error') }}</div>
 @endif
-@if(! $currentEmployeeId)
+@if(auth()->user()?->isAdmin())
+    <div class="hims-alert info mb-3"><i class="bi bi-eye"></i> Read-only platform administrator view: HR Managers moderate recognition and issue badges/awards.</div>
+@elseif(! $currentEmployeeId)
     <div class="hims-alert warning mb-3"><i class="bi bi-link-45deg"></i> Link this account to an employee profile to post, react, or comment.</div>
 @elseif($hasGivenToday)
     <div class="hims-alert info mb-3"><i class="bi bi-info-circle-fill"></i> <strong>Daily Recognition Limit:</strong> You have submitted your appreciation for today. Daily limit is 1 recognition per user to ensure meaningful feedback. You may give another recognition tomorrow.</div>

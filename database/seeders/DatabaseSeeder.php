@@ -106,7 +106,7 @@ class DatabaseSeeder extends Seeder
         DB::table('departments')->insert([
             'department_id' => $adminDeptId,
             'name' => 'Hospital Administration',
-            'department_code' => 'ADM',
+            'department_code' => 'ADMIN',
             'is_clinical' => false,
             'created_at' => now(), 'updated_at' => now(),
         ]);
@@ -115,7 +115,7 @@ class DatabaseSeeder extends Seeder
         DB::table('roles')->insert([
             'role_id' => $adminRoleId,
             'role_name' => 'System Administrator',
-            'role_slug' => 'system_admin',
+            'role_slug' => 'system-administrator',
             'department_id' => $adminDeptId,
             'is_clinical' => false,
             'created_at' => now(), 'updated_at' => now(),
@@ -124,7 +124,7 @@ class DatabaseSeeder extends Seeder
         $adminEmpId = Str::uuid();
         DB::table('employees')->insert([
             'employee_id' => $adminEmpId,
-            'employee_code' => 'EMP-0009',
+            'employee_code' => 'SYS-ADMIN',
             'first_name' => 'HIMS',
             'last_name' => 'Administrator',
             'email' => 'claudiokhyelandrei@gmail.com',

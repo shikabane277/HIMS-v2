@@ -76,7 +76,7 @@ class SuccessionNominationTest extends TestCase
         ]);
 
         $this->adminUser = User::factory()->create([
-            'role' => 'admin',
+            'role' => 'hr_manager',
             'employee_id' => $this->emp1Id,
         ]);
 

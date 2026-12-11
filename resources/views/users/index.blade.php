@@ -176,6 +176,24 @@
     </div>
 </div>
 
+{{-- System Administration Resource Links --}}
+@can('system.manage')
+<article class="hims-card mb-4 panel settings-panel" id="system-administration" style="padding:18px 22px">
+    <div class="d-flex justify-content-between align-items-center" style="flex-wrap:wrap;gap:12px">
+        <div>
+            <h3 style="font-size:15px;font-weight:700;margin:0"><i class="bi bi-sliders text-primary-hims"></i> System Administration</h3>
+            <span style="font-size:12px;color:#64748b">Platform settings, external connections, AI integrations, and audit logs</span>
+        </div>
+        <div class="settings-resource-links d-flex gap-2" style="flex-wrap:wrap">
+            <a href="{{ route('settings.system-administration') }}" class="btn-hims btn-hims-outline btn-sm">System Settings</a>
+            <a href="{{ route('integrations.index') }}" class="btn-hims btn-hims-outline btn-sm">Integrations</a>
+            <a href="{{ route('system-connections.index') }}" class="btn-hims btn-hims-outline btn-sm">System Connections</a>
+            <a href="{{ route('audit-logs.index') }}" class="btn-hims btn-hims-outline btn-sm">Audit logs</a>
+        </div>
+    </div>
+</article>
+@endcan
+
 {{-- System Security & Privacy Settings --}}
 <div class="row g-3 mb-4">
     {{-- Record Access Password Card --}}
@@ -370,6 +388,32 @@
     </div>
 </div>
 @endif
+
+{{-- Reset 2FA Modal --}}
+<div class="hims-modal-backdrop" id="reset2faModal-{{ $user->id }}" style="display:none">
+    <div class="hims-modal" style="max-width:460px">
+        <div class="hims-modal-header">
+            <h4><i class="bi bi-shield-exclamation"></i> Reset User 2FA</h4>
+            <button type="button" class="hims-modal-close" data-modal-dismiss>&times;</button>
+        </div>
+        <form method="POST" action="{{ route('users.reset-2fa', $user->id) }}">
+            @csrf
+            <div class="hims-modal-body">
+                <p style="font-size:12.5px;color:#64748b;margin-bottom:12px">
+                    Clears TOTP authenticator secret, pending OTP codes, and trusted devices for <strong>{{ $user->name }}</strong> ({{ $user->email }}).
+                </p>
+                <div class="mb-2">
+                    <label class="hims-label">Confirm Your Admin Password *</label>
+                    <input type="password" name="current_admin_password" class="hims-input" required placeholder="Enter your admin password">
+                </div>
+            </div>
+            <div class="hims-modal-footer">
+                <button type="button" class="btn-hims btn-hims-ghost" data-modal-dismiss>Cancel</button>
+                <button type="submit" class="btn-hims btn-hims-primary">Reset 2FA</button>
+            </div>
+        </form>
+    </div>
+</div>
 @endforeach
 @endpush
 

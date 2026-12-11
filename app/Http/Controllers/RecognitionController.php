@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\CertificateService;
 use App\Services\NotificationService;
 use App\Support\AuditTrail;
 use Illuminate\Http\Request;
@@ -24,7 +25,7 @@ class RecognitionController extends Controller
         $view = in_array($request->query('view'), ['feed', 'sent', 'received', 'private'], true)
             ? $request->query('view')
             : 'feed';
-        $canModerate = auth()->user()->hasRole('admin', 'hr_manager');
+        $canModerate = auth()->user()->hasRole('hr_manager');
         $focusPostId = $request->query('focus');
 
         // Notification and global-search links carry only a post id. Resolve the
@@ -249,6 +250,8 @@ class RecognitionController extends Controller
 
     public function storePost(Request $request, NotificationService $notifications)
     {
+        abort_if(auth()->user()?->isAdmin(), 403, 'System Administrators have read-only access to Social Recognition.');
+
         $authorId = $this->currentEmployeeId();
 
         if (! $authorId) {
@@ -318,7 +321,7 @@ class RecognitionController extends Controller
                 ? DB::table('recognition_badges')->where('badge_id', $validated['badge_id'])->first()
                 : null;
 
-            app(\App\Services\CertificateService::class)->issue(
+            app(CertificateService::class)->issue(
                 employeeId: $recipient->employee_id,
                 category: 'recognition',
                 title: 'Certificate of Appreciation',
@@ -345,6 +348,8 @@ class RecognitionController extends Controller
 
     public function react(Request $request, string $postId, NotificationService $notifications)
     {
+        abort_if(auth()->user()?->isAdmin(), 403, 'System Administrators have read-only access to Social Recognition.');
+
         $employeeId = $this->currentEmployeeId();
 
         if (! $employeeId) {
@@ -389,6 +394,8 @@ class RecognitionController extends Controller
 
     public function storeComment(Request $request, string $postId, NotificationService $notifications)
     {
+        abort_if(auth()->user()?->isAdmin(), 403, 'System Administrators have read-only access to Social Recognition.');
+
         $authorId = $this->currentEmployeeId();
 
         if (! $authorId) {
@@ -480,7 +487,7 @@ class RecognitionController extends Controller
             afterState: $validated,
         );
 
-        $certService = app(\App\Services\CertificateService::class);
+        $certService = app(CertificateService::class);
         if ($validated['moderation_status'] === 'approved') {
             $certService->restoreBySource('recognition_posts', $postId);
         } else {
@@ -547,7 +554,7 @@ class RecognitionController extends Controller
 
         $employeeId = $this->currentEmployeeId();
         $isParticipant = $employeeId && in_array($employeeId, [$post->author_id, $post->recipient_id], true);
-        $isModerator = auth()->user()?->hasRole('admin', 'hr_manager') ?? false;
+        $isModerator = auth()->user()?->hasRole('hr_manager') ?? false;
 
         abort_unless((bool) $post->is_public || $isParticipant || $isModerator, 404);
 
@@ -564,7 +571,7 @@ class RecognitionController extends Controller
 
     public function admitPoints(Request $request, string $postId, NotificationService $notifications)
     {
-        abort_unless(auth()->user()->hasRole('admin', 'hr_manager'), 403);
+        abort_unless(auth()->user()->hasRole('hr_manager'), 403);
 
         $post = DB::table('recognition_posts as rp')
             ->leftJoin('recognition_badges as b', 'rp.badge_id', '=', 'b.badge_id')
@@ -606,7 +613,7 @@ class RecognitionController extends Controller
 
     public function rejectPoints(Request $request, string $postId)
     {
-        abort_unless(auth()->user()->hasRole('admin', 'hr_manager'), 403);
+        abort_unless(auth()->user()->hasRole('hr_manager'), 403);
 
         $post = DB::table('recognition_posts')->where('post_id', $postId)->first();
         abort_if(! $post, 404);

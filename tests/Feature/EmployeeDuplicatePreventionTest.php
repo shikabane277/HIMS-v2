@@ -69,7 +69,7 @@ class EmployeeDuplicatePreventionTest extends TestCase
             'name' => 'Admin User',
             'email' => 'admin.test@hospital.ph',
             'password' => bcrypt('password'),
-            'role' => 'admin',
+            'role' => 'hr_manager',
             'employee_id' => $adminEmpId,
             'email_verified_at' => now(),
         ]);

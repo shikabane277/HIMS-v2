@@ -73,12 +73,12 @@ class FullSystemRoleAndCrudAuditTest extends TestCase
         $this->get(route('search', ['q' => 'Staff']))->assertOk();
         $this->get(route('profile.edit'))->assertOk();
 
-        // Employees
+        // Employees (System Admin has read-only access, workforce forms are blocked)
         $this->get(route('employees.index'))->assertOk();
-        $this->get(route('employees.create'))->assertOk();
-        $this->get(route('employees.manager-setup'))->assertOk();
+        $this->get(route('employees.create'))->assertStatus(403);
+        $this->get(route('employees.manager-setup'))->assertStatus(403);
         $this->get(route('employees.show', $this->staffEmpId))->assertOk();
-        $this->get(route('employees.edit', $this->staffEmpId))->assertOk();
+        $this->get(route('employees.edit', $this->staffEmpId))->assertStatus(403);
         $this->get(route('employees.progression', $this->staffEmpId))->assertOk();
         $this->get(route('employees.progression.mine'))->assertOk();
 
@@ -88,7 +88,7 @@ class FullSystemRoleAndCrudAuditTest extends TestCase
         // Performance
         $this->get(route('performance.index'))->assertOk();
         $this->get(route('performance.reviews.index'))->assertOk();
-        $this->get(route('performance.reviews.create'))->assertOk();
+        $this->get(route('performance.reviews.create'))->assertStatus(403);
 
         // Competency
         $this->get(route('competency.index'))->assertOk();
@@ -116,13 +116,17 @@ class FullSystemRoleAndCrudAuditTest extends TestCase
         // Succession
         $this->get(route('succession.index'))->assertOk();
         $this->get(route('succession.positions.index'))->assertOk();
-        $this->get(route('succession.positions.create'))->assertOk();
-        $this->get(route('succession.candidates.create'))->assertOk();
+        $this->get(route('succession.positions.create'))->assertStatus(403);
+        $this->get(route('succession.candidates.create'))->assertStatus(403);
 
-        // Users (Admin only)
+        // Users & System Administration (Admin only)
         $this->get(route('users.index'))->assertOk();
         $this->get(route('users.create'))->assertOk();
         $this->get(route('users.edit', $this->staffUser->id))->assertOk();
+        $this->get(route('settings.system-administration'))->assertOk();
+        $this->get(route('integrations.index'))->assertOk();
+        $this->get(route('system-connections.index'))->assertOk();
+        $this->get(route('audit-logs.index'))->assertOk();
     }
 
     /**
@@ -261,7 +265,7 @@ class FullSystemRoleAndCrudAuditTest extends TestCase
      */
     public function test_full_lifecycle_crud_actions(): void
     {
-        $this->actingAs($this->adminUser);
+        $this->actingAs($this->hrUser);
 
         // 1. Employee CRUD
         $empCode = 'EMP-'.strtoupper(Str::random(5));
@@ -415,7 +419,7 @@ class FullSystemRoleAndCrudAuditTest extends TestCase
         ]);
 
         // 5. Social Recognition Flow
-        $this->actingAs($this->adminUser)
+        $this->actingAs($this->hrUser)
             ->post(route('recognition.badges.store'), [
                 'badge_name' => 'Excellence in Compassion',
                 'description' => 'Exemplary patient care and bedside manner',
@@ -462,7 +466,7 @@ class FullSystemRoleAndCrudAuditTest extends TestCase
         ]);
 
         // 6. Succession Planning Flow
-        $this->actingAs($this->adminUser)
+        $this->actingAs($this->hrUser)
             ->post(route('succession.positions.store'), [
                 'position_title' => 'Chief Clinical Officer',
                 'department_id' => $this->deptId,
