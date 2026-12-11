@@ -139,7 +139,23 @@ class PayrollRatingSyncService
         $cancelRows = ($cycleIds !== null && empty($cycleIds)) ? collect() : $cancelQuery->get();
 
         if ($finalRows->isEmpty() && $cancelRows->isEmpty()) {
-            return $this->summary(true, 0, 0, 0, null, 'All final performance ratings are already synced to Payroll.');
+            $hasAnyFinal = DB::table('performance_reviews as pr')
+                ->where('pr.status', ReviewStatus::FINISHED)
+                ->whereNotNull('pr.overall_score')
+                ->when($cycleIds !== null, function ($q) use ($cycleIds) {
+                    if (empty($cycleIds)) {
+                        $q->whereRaw('1 = 0');
+                    } else {
+                        $q->whereIn('pr.cycle_id', $cycleIds);
+                    }
+                })
+                ->exists();
+
+            $msg = $hasAnyFinal
+                ? 'All final performance ratings are already synced to Payroll.'
+                : 'No final ratings found to send.';
+
+            return $this->summary(true, 0, 0, 0, null, $msg);
         }
 
         $sent = 0;

@@ -410,7 +410,16 @@ class PayrollRatingSyncTest extends TestCase
         $this->actingAs($adminUser)
             ->post(route('performance.payroll.sync'))
             ->assertRedirect(route('performance.index'))
-            ->assertSessionHas('success');
+            ->assertSessionHas('success', 'All final performance ratings are already synced to Payroll.');
+    }
+
+    public function test_sync_pending_reports_no_final_ratings_found_when_only_drafts_exist(): void
+    {
+        $result = app(PayrollRatingSyncService::class)->syncPendingBatch();
+
+        $this->assertTrue($result['success']);
+        $this->assertSame(0, $result['sent']);
+        $this->assertSame('No final ratings found to send.', $result['message']);
     }
 
     public function test_spms_adjectival_scale_and_rating_period_mapping(): void

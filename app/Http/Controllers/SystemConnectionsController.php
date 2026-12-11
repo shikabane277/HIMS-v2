@@ -35,7 +35,10 @@ class SystemConnectionsController extends Controller
             'pending' => DB::table('performance_reviews')
                 ->where('status', ReviewStatus::FINISHED)
                 ->whereNotNull('overall_score')
-                ->whereIn('payroll_sync_status', [PayrollRatingSyncService::SYNC_NOT_SENT, PayrollRatingSyncService::SYNC_FAILED])
+                ->where(function ($q) {
+                    $q->whereIn('payroll_sync_status', [PayrollRatingSyncService::SYNC_NOT_SENT, PayrollRatingSyncService::SYNC_FAILED])
+                        ->orWhereNull('payroll_sync_status');
+                })
                 ->count(),
             'failed' => DB::table('performance_reviews')
                 ->where('payroll_sync_status', PayrollRatingSyncService::SYNC_FAILED)
