@@ -47,6 +47,12 @@ class Hr2EmployeeReceiverController extends Controller
                         $raw['employees'][$idx][$k] = $val === '' ? null : $val;
                     }
                 }
+                if (empty($raw['employees'][$idx]['core_employee_id'])) {
+                    $fallbackCore = $emp['id'] ?? $emp['employee_id'] ?? $raw['employees'][$idx]['employee_number'] ?? null;
+                    if ($fallbackCore !== null && is_scalar($fallbackCore) && trim((string) $fallbackCore) !== '') {
+                        $raw['employees'][$idx]['core_employee_id'] = trim((string) $fallbackCore);
+                    }
+                }
                 if (isset($emp['employment_status']) && is_scalar($emp['employment_status'])) {
                     $normalized = strtolower(trim((string) $emp['employment_status']));
                     $normalized = str_replace([' ', '-'], '_', $normalized);
@@ -68,7 +74,7 @@ class Hr2EmployeeReceiverController extends Controller
             'source' => ['nullable', 'string', 'max:50'],
             'sent_at' => ['nullable', 'string', 'max:64'],
             'employees' => ['present', 'array', 'max:5000'],
-            'employees.*.core_employee_id' => ['required', 'string', 'max:64'],
+            'employees.*.core_employee_id' => ['nullable', 'string', 'max:64'],
             'employees.*.employee_number' => ['required', 'string', 'max:64'],
             'employees.*.work_email' => ['nullable', 'string', 'max:255'],
             'employees.*.first_name' => ['nullable', 'string', 'max:100'],
@@ -149,7 +155,7 @@ class Hr2EmployeeReceiverController extends Controller
                     $departmentId
                 );
 
-                $coreId = trim((string) $emp['core_employee_id']);
+                $coreId = ! empty($emp['core_employee_id']) ? trim((string) $emp['core_employee_id']) : null;
                 $empCode = Str::limit(trim((string) $emp['employee_number']), 30, '');
                 $rawEmail = strtolower(trim((string) ($emp['work_email'] ?? '')));
                 $email = ($rawEmail !== '' && filter_var($rawEmail, FILTER_VALIDATE_EMAIL))
@@ -157,9 +163,16 @@ class Hr2EmployeeReceiverController extends Controller
                     : strtolower($empCode).'@hr2.local';
 
                 $existing = DB::table('employees')
-                    ->where('core_employee_id', $coreId)
-                    ->orWhere('employee_code', $empCode)
-                    ->orWhere('email', $email)
+                    ->where(function ($q) use ($coreId, $empCode, $email) {
+                        if ($coreId !== null) {
+                            $q->where('core_employee_id', $coreId)
+                                ->orWhere('employee_code', $empCode)
+                                ->orWhere('email', $email);
+                        } else {
+                            $q->where('employee_code', $empCode)
+                                ->orWhere('email', $email);
+                        }
+                    })
                     ->first();
 
                 $phoneEncrypted = ! empty($emp['contact_number'])

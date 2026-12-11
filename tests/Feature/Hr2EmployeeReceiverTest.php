@@ -173,19 +173,31 @@ class Hr2EmployeeReceiverTest extends TestCase
                         'employment_status' => 'On-Leave',
                         'contact_number' => 9171234567,
                     ],
+                    [
+                        'core_employee_id' => null,
+                        'employee_number' => 'EMP-NULL-CORE-1',
+                        'first_name' => 'NullCore',
+                        'last_name' => 'Staff',
+                        'employment_status' => 'active',
+                    ],
                 ],
             ])
             ->assertOk()
             ->assertJson([
                 'status' => 'ok',
                 'batch_id' => $batchId,
-                'created' => 1,
+                'created' => 2,
             ]);
 
         $this->assertDatabaseHas('employees', [
             'core_employee_id' => '101',
             'employee_code' => '20260101',
             'employment_status' => 'on_leave',
+        ]);
+        $this->assertDatabaseHas('employees', [
+            'core_employee_id' => 'EMP-NULL-CORE-1',
+            'employee_code' => 'EMP-NULL-CORE-1',
+            'employment_status' => 'active',
         ]);
     }
 }
