@@ -126,9 +126,10 @@ class SystemAdministratorReworkTest extends TestCase
         $this->get(route('recognition.index'))->assertOk();
         $this->get(route('reports.index'))->assertOk();
 
-        // HR / clinical workforce mutations are forbidden (403)
+        // HR / clinical workforce mutations are forbidden (403); manual employee add is removed (405)
         $fakeId = (string) Str::uuid();
-        $this->post(route('employees.store'), [])->assertForbidden();
+        $this->post('/employees', [])->assertStatus(405);
+        $this->put(route('employees.update', $this->staffEmpId), [])->assertForbidden();
         $this->delete(route('departments.destroy', $this->deptId))->assertForbidden();
         $this->post(route('performance.cycles.store'), [])->assertForbidden();
         $this->post(route('performance.reviews.store'), [])->assertForbidden();

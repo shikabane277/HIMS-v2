@@ -9,6 +9,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -21,29 +23,54 @@ class Hr2EmployeeReceiverController extends Controller
 {
     public function store(Request $request): JsonResponse
     {
-        $validated = $request->validate([
+        $raw = $request->all();
+        if (isset($raw['employees']) && is_array($raw['employees'])) {
+            foreach ($raw['employees'] as $idx => $emp) {
+                if (is_array($emp) && isset($emp['employment_status'])) {
+                    $normalized = strtolower(trim((string) $emp['employment_status']));
+                    $normalized = str_replace([' ', '-'], '_', $normalized);
+                    $raw['employees'][$idx]['employment_status'] = $normalized;
+                }
+            }
+        }
+
+        $validator = Validator::make($raw, [
             'batch_id' => ['required', 'string', 'max:100'],
             'schema_version' => ['required', 'integer', 'min:1'],
             'source' => ['required', 'string', 'max:50'],
             'sent_at' => ['required', 'date'],
-            'employees' => ['required', 'array', 'min:1', 'max:2000'],
+            'employees' => ['present', 'array', 'max:2000'],
             'employees.*.core_employee_id' => ['required', 'string', 'max:64'],
-            'employees.*.employee_number' => ['required', 'string', 'max:30'],
-            'employees.*.work_email' => ['nullable', 'string', 'email', 'max:255'],
+            'employees.*.employee_number' => ['required', 'string', 'max:64'],
+            'employees.*.work_email' => ['nullable', 'string', 'max:255'],
             'employees.*.first_name' => ['nullable', 'string', 'max:100'],
             'employees.*.middle_name' => ['nullable', 'string', 'max:100'],
             'employees.*.last_name' => ['nullable', 'string', 'max:100'],
             'employees.*.suffix' => ['nullable', 'string', 'max:30'],
-            'employees.*.department_code' => ['nullable', 'string', 'max:20'],
+            'employees.*.department_code' => ['nullable', 'string', 'max:50'],
             'employees.*.department_name' => ['nullable', 'string', 'max:150'],
             'employees.*.position_code' => ['nullable', 'string', 'max:50'],
             'employees.*.position_title' => ['nullable', 'string', 'max:200'],
             'employees.*.supervisor_core_employee_id' => ['nullable', 'string', 'max:64'],
-            'employees.*.supervisor_employee_number' => ['nullable', 'string', 'max:30'],
+            'employees.*.supervisor_employee_number' => ['nullable', 'string', 'max:64'],
             'employees.*.employment_status' => ['required', 'string', Rule::in(['active', 'inactive', 'on_leave', 'terminated'])],
             'employees.*.hire_date' => ['nullable', 'date'],
-            'employees.*.contact_number' => ['nullable', 'string', 'max:40'],
+            'employees.*.contact_number' => ['nullable', 'string', 'max:100'],
         ]);
+
+        if ($validator->fails()) {
+            Log::warning('HR2 employee push validation failed', [
+                'batch_id' => $raw['batch_id'] ?? null,
+                'errors' => $validator->errors()->toArray(),
+            ]);
+
+            return response()->json([
+                'message' => $validator->errors()->first(),
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $validated = $validator->validated();
 
         $batchId = trim((string) $validated['batch_id']);
 
@@ -76,8 +103,11 @@ class Hr2EmployeeReceiverController extends Controller
                 );
 
                 $coreId = trim((string) $emp['core_employee_id']);
-                $empCode = trim((string) $emp['employee_number']);
-                $email = strtolower(trim((string) ($emp['work_email'] ?? ''))) ?: strtolower($empCode).'@hr2.local';
+                $empCode = Str::limit(trim((string) $emp['employee_number']), 30, '');
+                $rawEmail = strtolower(trim((string) ($emp['work_email'] ?? '')));
+                $email = ($rawEmail !== '' && filter_var($rawEmail, FILTER_VALIDATE_EMAIL))
+                    ? $rawEmail
+                    : strtolower($empCode).'@hr2.local';
 
                 $existing = DB::table('employees')
                     ->where('core_employee_id', $coreId)

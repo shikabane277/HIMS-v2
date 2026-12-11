@@ -73,9 +73,9 @@ class FullSystemRoleAndCrudAuditTest extends TestCase
         $this->get(route('search', ['q' => 'Staff']))->assertOk();
         $this->get(route('profile.edit'))->assertOk();
 
-        // Employees (System Admin has read-only access, workforce forms are blocked)
+        // Employees (System Admin has read-only access, manual add removed, workforce forms are blocked)
         $this->get(route('employees.index'))->assertOk();
-        $this->get(route('employees.create'))->assertStatus(403);
+        $this->post('/employees', [])->assertStatus(405);
         $this->get(route('employees.manager-setup'))->assertStatus(403);
         $this->get(route('employees.show', $this->staffEmpId))->assertOk();
         $this->get(route('employees.edit', $this->staffEmpId))->assertStatus(403);
@@ -178,7 +178,6 @@ class FullSystemRoleAndCrudAuditTest extends TestCase
 
         // Forbidden admin / HR-only pages for Supervisor
         $this->get(route('departments.index'))->assertStatus(403);
-        $this->get(route('employees.create'))->assertStatus(403);
         $this->get(route('employees.manager-setup'))->assertStatus(403);
         $this->get(route('competency.role-requirements.index'))->assertStatus(403);
         $this->get(route('learning.renewals.rules'))->assertStatus(403);
@@ -267,20 +266,13 @@ class FullSystemRoleAndCrudAuditTest extends TestCase
     {
         $this->actingAs($this->hrUser);
 
-        // 1. Employee CRUD
-        $empCode = 'EMP-'.strtoupper(Str::random(5));
-        $this->post(route('employees.store'), [
-            'first_name' => 'Roberto',
-            'last_name' => 'Luna',
-            'email' => 'roberto.luna@hospital.test',
-            'department_id' => $this->deptId,
-            'role_id' => $this->roleId,
-            'hire_date' => now()->toDateString(),
-            'employment_status' => 'active',
-            'employee_code' => $empCode,
-        ])->assertRedirect();
+        // 1. Employee Updates (creation removed — employees come from HR2)
+        $this->post('/employees', [
+            'first_name' => 'Unauthorized Manual Emp',
+        ])->assertStatus(405);
 
-        $emp = DB::table('employees')->where('email', 'roberto.luna@hospital.test')->first();
+        $empId = $this->createEmployee('Roberto', 'Luna', 'roberto.luna@hospital.test');
+        $emp = DB::table('employees')->where('employee_id', $empId)->first();
         $this->assertNotNull($emp);
 
         $this->put(route('employees.update', $emp->employee_id), [

@@ -41,9 +41,20 @@ class Hr2EmployeeReceiverTest extends TestCase
         $this->withToken($this->token)
             ->postJson('/api/v1/hr3/employees', [
                 'batch_id' => 'batch-invalid',
-                'employees' => [],
             ])
             ->assertStatus(422);
+
+        // Empty employees array with valid envelope is accepted cleanly
+        $this->withToken($this->token)
+            ->postJson('/api/v1/hr3/employees', [
+                'batch_id' => 'batch-empty-ok',
+                'schema_version' => 1,
+                'source' => 'hr2',
+                'sent_at' => '2026-12-11T09:00:00+08:00',
+                'employees' => [],
+            ])
+            ->assertOk()
+            ->assertJson(['status' => 'ok', 'received' => 0]);
 
         $this->withToken($this->token)
             ->postJson('/api/v1/hr3/employees', [

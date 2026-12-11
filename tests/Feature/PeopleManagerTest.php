@@ -59,7 +59,8 @@ class PeopleManagerTest extends TestCase
         $unflaggedAdmin = $this->employee('Unflagged', 'Admin', 'unflagged-admin@example.org');
         $this->user('admin', $unflaggedAdmin);
 
-        $response = $this->actingAs($this->hrUser)->get(route('employees.create'));
+        $subject = $this->employee('Subject', 'Staff', 'subject@example.org');
+        $response = $this->actingAs($this->hrUser)->get(route('employees.edit', $subject));
 
         $response->assertOk()
             ->assertSee('Eligible Manager')
@@ -80,22 +81,22 @@ class PeopleManagerTest extends TestCase
         ]);
         $this->user('supervisor', $eligible);
 
+        $target = $this->employee('Target', 'Staff', 'target-assign@example.org');
+
         $this->actingAs($this->hrUser)
-            ->post(route('employees.store'), $this->createPayload('rejected@example.org', [
+            ->put(route('employees.update', $target), $this->createPayload('target-assign@example.org', [
                 'supervisor_id' => $ordinary,
             ]))
             ->assertSessionHasErrors('supervisor_id');
 
-        $this->assertDatabaseMissing('employees', ['email' => 'rejected@example.org']);
-
         $this->actingAs($this->hrUser)
-            ->post(route('employees.store'), $this->createPayload('accepted@example.org', [
+            ->put(route('employees.update', $target), $this->createPayload('target-assign@example.org', [
                 'supervisor_id' => $eligible,
             ]))
-            ->assertRedirect(route('employees.index'));
+            ->assertRedirect(route('employees.show', $target));
 
         $this->assertDatabaseHas('employees', [
-            'email' => 'accepted@example.org',
+            'employee_id' => $target,
             'supervisor_id' => $eligible,
         ]);
     }

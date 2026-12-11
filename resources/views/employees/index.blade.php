@@ -8,10 +8,10 @@
     <div>
         <h2 style="font-size:20px;font-weight:700;margin:0">Employee Directory</h2>
         <p style="color:#6b7280;font-size:13px;margin:4px 0 0">
-            Hospital staff directory synchronized from HR1 (Employee Master) & HR2 (Hospital Operations).
+            Hospital staff directory synchronized from HR2 (Workforce Management).
         </p>
         <div class="d-inline-flex align-items-center gap-2 mt-2 px-3 py-1" style="background:rgba(22,163,74,0.08);border:1px solid var(--hims-border);border-radius:20px;font-size:12px;color:var(--hims-primary-dark);font-weight:600">
-            <i class="bi bi-link-45deg" style="font-size:15px"></i> Sourced from HR1 & HR2 &bull; Direct Add/Remove Disabled
+            <i class="bi bi-link-45deg" style="font-size:15px"></i> Sourced from HR2 &bull; Manual Employee Add Disabled
         </div>
     </div>
     @can('manage-employees')

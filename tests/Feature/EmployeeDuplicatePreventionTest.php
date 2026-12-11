@@ -77,8 +77,13 @@ class EmployeeDuplicatePreventionTest extends TestCase
 
     public function test_cannot_create_employee_with_duplicate_email(): void
     {
-        // First employee
-        $response1 = $this->actingAs($this->adminUser)->post(route('employees.store'), [
+        // Manual employee add is disabled (employees come from HR2)
+        $this->actingAs($this->adminUser)->post('/employees', [])->assertStatus(405);
+
+        $emp1Id = (string) Str::uuid();
+        DB::table('employees')->insert([
+            'employee_id' => $emp1Id,
+            'employee_code' => 'EMP-DUP1',
             'first_name' => 'Lorenz',
             'last_name' => 'Fabriga',
             'email' => 'fabriga.lorenxz@gmail.com',
@@ -86,14 +91,29 @@ class EmployeeDuplicatePreventionTest extends TestCase
             'role_id' => $this->roleId,
             'hire_date' => '2026-10-02',
             'employment_status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
         ]);
-        $response1->assertRedirect(route('employees.index'));
-        $this->assertDatabaseHas('employees', ['email' => 'fabriga.lorenxz@gmail.com']);
 
-        // Duplicate submission with same email
-        $response2 = $this->actingAs($this->adminUser)->post(route('employees.store'), [
-            'first_name' => 'Lorenz',
-            'last_name' => 'Fabriga',
+        $emp2Id = (string) Str::uuid();
+        DB::table('employees')->insert([
+            'employee_id' => $emp2Id,
+            'employee_code' => 'EMP-DUP2',
+            'first_name' => 'Second',
+            'last_name' => 'Staff',
+            'email' => 'second.staff@gmail.com',
+            'department_id' => $this->deptId,
+            'role_id' => $this->roleId,
+            'hire_date' => '2026-10-02',
+            'employment_status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        // Duplicate email update on emp2 is rejected
+        $response2 = $this->actingAs($this->adminUser)->put(route('employees.update', $emp2Id), [
+            'first_name' => 'Second',
+            'last_name' => 'Staff',
             'email' => 'fabriga.lorenxz@gmail.com',
             'department_id' => $this->deptId,
             'role_id' => $this->roleId,
@@ -107,8 +127,10 @@ class EmployeeDuplicatePreventionTest extends TestCase
 
     public function test_cannot_create_employee_with_mixed_case_duplicate_email(): void
     {
-        // Create first with lowercase
-        $this->actingAs($this->adminUser)->post(route('employees.store'), [
+        $emp1Id = (string) Str::uuid();
+        DB::table('employees')->insert([
+            'employee_id' => $emp1Id,
+            'employee_code' => 'EMP-DUP3',
             'first_name' => 'Lorenz',
             'last_name' => 'Fabriga',
             'email' => 'fabriga.lorenxz@gmail.com',
@@ -116,12 +138,29 @@ class EmployeeDuplicatePreventionTest extends TestCase
             'role_id' => $this->roleId,
             'hire_date' => '2026-10-02',
             'employment_status' => 'active',
-        ])->assertRedirect(route('employees.index'));
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
-        // Try submitting with uppercase / whitespace
-        $response = $this->actingAs($this->adminUser)->post(route('employees.store'), [
-            'first_name' => 'Lorenz',
-            'last_name' => 'Fabriga',
+        $emp2Id = (string) Str::uuid();
+        DB::table('employees')->insert([
+            'employee_id' => $emp2Id,
+            'employee_code' => 'EMP-DUP4',
+            'first_name' => 'Second',
+            'last_name' => 'Staff',
+            'email' => 'other@gmail.com',
+            'department_id' => $this->deptId,
+            'role_id' => $this->roleId,
+            'hire_date' => '2026-10-02',
+            'employment_status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        // Try updating emp2 with uppercase / whitespace duplicate email
+        $response = $this->actingAs($this->adminUser)->put(route('employees.update', $emp2Id), [
+            'first_name' => 'Second',
+            'last_name' => 'Staff',
             'email' => ' Fabriga.Lorenxz@gmail.com ',
             'department_id' => $this->deptId,
             'role_id' => $this->roleId,
@@ -229,7 +268,22 @@ class EmployeeDuplicatePreventionTest extends TestCase
             }
         });
 
-        $response = $this->actingAs($this->adminUser)->post(route('employees.store'), [
+        $emp2Id = (string) Str::uuid();
+        DB::table('employees')->insert([
+            'employee_id' => $emp2Id,
+            'employee_code' => 'EMP-RACE2',
+            'first_name' => 'Race',
+            'last_name' => 'Loser',
+            'email' => 'race2@hospital.ph',
+            'department_id' => $this->deptId,
+            'role_id' => $this->roleId,
+            'hire_date' => '2026-10-02',
+            'employment_status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $response = $this->actingAs($this->adminUser)->put(route('employees.update', $emp2Id), [
             'first_name' => 'Race',
             'last_name' => 'Loser',
             'email' => 'race@hospital.ph',

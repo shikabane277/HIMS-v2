@@ -399,8 +399,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 Route::get('/manager-setup', [EmployeeController::class, 'managerSetup'])->name('manager-setup');
                 Route::get('/import/template', [EmployeeController::class, 'downloadTemplate'])->name('import.template');
                 Route::post('/import', [EmployeeController::class, 'importCsv'])->name('import');
-                Route::get('/create', [EmployeeController::class, 'create'])->name('create');
-                Route::post('/', [EmployeeController::class, 'store'])->name('store');
                 Route::get('/{id}/edit', [EmployeeController::class, 'edit'])->name('edit');
                 Route::put('/{id}', [EmployeeController::class, 'update'])->name('update');
                 Route::post('/{id}/anonymize', [EmployeeController::class, 'anonymize'])->name('anonymize');
