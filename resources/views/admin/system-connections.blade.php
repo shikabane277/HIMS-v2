@@ -77,7 +77,13 @@
                     {{ ucfirst($hr2['last_sync_status'] ?? 'idle') }}
                 </span>
             </div>
-            <p style="font-size:12px;color:#64748b;margin-bottom:12px">{{ $hr2['last_sync_message'] ?? 'Pulls competency frameworks and assessments.' }}</p>
+            <p style="font-size:12px;color:#64748b;margin-bottom:8px">{{ $hr2['last_sync_message'] ?? 'Pulls competency frameworks and assessments.' }}</p>
+            @isset($hr2WmsStats)
+                <p style="font-size:12px;color:#64748b;margin-bottom:12px">
+                    Attendance Batches: <strong>{{ $hr2WmsStats['attendance_batches'] }}</strong> ({{ $hr2WmsStats['attendance_records'] }} rows) &bull;
+                    Events Sent: <strong>{{ $hr2WmsStats['outbound_sent'] }}</strong>
+                </p>
+            @endisset
             <form method="POST" action="{{ route('system-connections.hr2.save') }}">
                 @csrf
                 <div class="mb-2">
@@ -108,6 +114,9 @@
                 </form>
                 <form method="POST" action="{{ route('system-connections.hr2.sync') }}">@csrf
                     <button type="submit" class="btn-hims btn-hims-ghost btn-sm"><i class="bi bi-arrow-repeat"></i> Sync HR2</button>
+                </form>
+                <form method="POST" action="{{ route('system-connections.hr2.sync-attendance') }}">@csrf
+                    <button type="submit" class="btn-hims btn-hims-ghost btn-sm"><i class="bi bi-calendar-check"></i> Request Attendance</button>
                 </form>
             </div>
         </div>

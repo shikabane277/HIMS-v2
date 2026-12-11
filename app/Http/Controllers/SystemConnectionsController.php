@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Hr2WmsIntegrationService;
 use App\Services\HrIntegrationService;
 use App\Services\PayrollRatingSyncService;
 use App\Support\AuditTrail;
@@ -41,7 +42,14 @@ class SystemConnectionsController extends Controller
                 ->count(),
         ];
 
-        return view('admin.system-connections', compact('hr1', 'hr2', 'payroll', 'payrollStats'));
+        $hr2WmsStats = [
+            'attendance_batches' => Schema::hasTable('hr2_attendance_batches') ? DB::table('hr2_attendance_batches')->count() : 0,
+            'attendance_records' => Schema::hasTable('employee_attendance_records') ? DB::table('employee_attendance_records')->count() : 0,
+            'outbound_sent' => Schema::hasTable('hr2_outbound_events') ? DB::table('hr2_outbound_events')->where('status', 'sent')->count() : 0,
+            'outbound_failed' => Schema::hasTable('hr2_outbound_events') ? DB::table('hr2_outbound_events')->where('status', 'failed')->count() : 0,
+        ];
+
+        return view('admin.system-connections', compact('hr1', 'hr2', 'payroll', 'payrollStats', 'hr2WmsStats'));
     }
 
     public function saveHr1(Request $request, HrIntegrationService $hrService): RedirectResponse
@@ -66,6 +74,23 @@ class SystemConnectionsController extends Controller
     {
         abort_unless($request->user()?->hasRole(Roles::ADMIN_SLUG), 403);
         $result = $hrService->sync('hr2');
+
+        return back()->with($result['success'] ? 'success' : 'error', $result['message']);
+    }
+
+    public function syncHr2Attendance(Request $request, Hr2WmsIntegrationService $wms): RedirectResponse
+    {
+        abort_unless($request->user()?->hasRole(Roles::ADMIN_SLUG), 403);
+
+        $validated = $request->validate([
+            'period_start' => ['nullable', 'date'],
+            'period_end' => ['nullable', 'date'],
+        ]);
+
+        $result = $wms->triggerAttendanceSync(
+            $validated['period_start'] ?? null,
+            $validated['period_end'] ?? null
+        );
 
         return back()->with($result['success'] ? 'success' : 'error', $result['message']);
     }

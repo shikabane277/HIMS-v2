@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\CpdQualificationService;
+use App\Services\Hr2WmsIntegrationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -277,6 +278,8 @@ class TrainingController extends Controller
             'updated_at' => now(),
         ]);
 
+        $this->notifyHr2TrainingSession((string) $id, 'training.updated');
+
         return back()->with('success', 'Training session rescheduled successfully.');
     }
 
@@ -291,9 +294,22 @@ class TrainingController extends Controller
             'updated_at' => now(),
         ]);
 
+        $affectedRegistrationIds = DB::table('training_registrations')
+            ->where('session_id', $id)
+            ->where('status', 'registered')
+            ->pluck('registration_id')
+            ->all();
+
         DB::table('training_registrations')->where('session_id', $id)->where('status', 'registered')->update([
             'status' => 'cancelled',
         ]);
+
+        $wms = app(Hr2WmsIntegrationService::class);
+        if ($wms->isConfigured()) {
+            foreach ($affectedRegistrationIds as $regId) {
+                $wms->pushTrainingRegistration((string) $regId, 'training.cancelled');
+            }
+        }
 
         return back()->with('success', 'Training session cancelled.');
     }
@@ -327,13 +343,21 @@ class TrainingController extends Controller
         $isWaitlisted = $registeredCount >= $session->capacity;
         $status = $isWaitlisted ? 'waitlisted' : 'registered';
 
+        $registrationId = (string) Str::uuid();
         DB::table('training_registrations')->insert([
-            'registration_id' => Str::uuid(),
+            'registration_id' => $registrationId,
             'session_id' => $sessionId,
             'employee_id' => $empId,
             'status' => $status,
             'registration_date' => now(),
         ]);
+
+        if (! $isWaitlisted) {
+            $wms = app(Hr2WmsIntegrationService::class);
+            if ($wms->isConfigured()) {
+                $wms->pushTrainingRegistration($registrationId, 'training.scheduled');
+            }
+        }
 
         if ($isWaitlisted) {
             $waitlistPos = DB::table('training_registrations')
@@ -499,6 +523,13 @@ class TrainingController extends Controller
             // attended, stop them qualifying when attendance is withdrawn.
             app(CpdQualificationService::class)
                 ->syncFromAttendance($sessionId, $registration->employee_id, $this->currentEmployeeId());
+
+            if ($status === 'attended') {
+                $wms = app(Hr2WmsIntegrationService::class);
+                if ($wms->isConfigured()) {
+                    $wms->pushTrainingRegistration((string) $registrationId, 'training.completed');
+                }
+            }
         }
 
         return back()->with('success', 'Attendance recorded.');
@@ -569,5 +600,23 @@ class TrainingController extends Controller
 
         return redirect()->route('training.sessions.show', $sessionId)
             ->with('success', 'Thank you for your feedback.');
+    }
+
+    protected function notifyHr2TrainingSession(string $sessionId, string $eventType): void
+    {
+        $wms = app(Hr2WmsIntegrationService::class);
+        if (! $wms->isConfigured()) {
+            return;
+        }
+
+        $registrationIds = DB::table('training_registrations')
+            ->where('session_id', $sessionId)
+            ->where('status', 'registered')
+            ->pluck('registration_id')
+            ->all();
+
+        foreach ($registrationIds as $registrationId) {
+            $wms->pushTrainingRegistration((string) $registrationId, $eventType);
+        }
     }
 }

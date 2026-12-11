@@ -128,7 +128,24 @@ return [
     'hr2' => [
         'base_url' => env('HR2_API_BASE_URL', ''),
         'api_key' => env('HR2_API_KEY', ''),
+        'integration_token' => env('HR3_INTEGRATION_TOKEN', env('HR2_API_KEY', '')),
         'timeout' => (int) env('HR2_API_TIMEOUT', 30),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | HR2 (WMS) <-> HR3 Bidirectional Integration Receiver
+    |--------------------------------------------------------------------------
+    |
+    | HR3_RECEIVER_TOKEN authenticates inbound attendance snapshots pushed
+    | from HR2 (WMS) to HR3. HR3_INTEGRATION_TOKEN authenticates outbound
+    | competency, training, and sync calls from HR3 to HR2.
+    |
+    */
+    'hr3_receiver' => [
+        'token' => env('HR3_RECEIVER_TOKEN', ''),
+        'attendance_endpoint' => env('HR3_RECEIVER_ATTENDANCE_ENDPOINT', '/api/v1/hr3/attendance'),
+        'requests_per_minute' => (int) env('HR3_INTEGRATION_REQUESTS_PER_MINUTE', 120),
     ],
 
     /*

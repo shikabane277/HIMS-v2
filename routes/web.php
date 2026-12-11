@@ -537,6 +537,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('/test-hr1', [SystemConnectionsController::class, 'testHr1'])->name('hr1.test');
             Route::post('/hr2', [SystemConnectionsController::class, 'saveHr2'])->name('hr2.save');
             Route::post('/hr2/sync', [SystemConnectionsController::class, 'syncHr2'])->name('hr2.sync');
+            Route::post('/hr2/sync-attendance', [SystemConnectionsController::class, 'syncHr2Attendance'])->name('hr2.sync-attendance');
             Route::post('/test-hr2', [SystemConnectionsController::class, 'testHr2'])->name('hr2.test');
             Route::post('/payroll', [SystemConnectionsController::class, 'savePayroll'])->name('payroll.save');
             Route::post('/payroll/sync', [SystemConnectionsController::class, 'syncPayroll'])->name('payroll.sync');
