@@ -97,16 +97,24 @@
             <input type="text" name="q" class="hims-input" placeholder="Search name, code, email…"
                    style="width:220px;padding:7px 12px;font-size:13px"
                    value="{{ $filters['q'] ?? '' }}">
-            <select name="department" class="hims-input hims-select" style="width:170px;padding:7px 12px;font-size:13px">
+            <select name="department" class="hims-input hims-select" style="width:170px;padding:7px 12px;font-size:13px" onchange="this.form.submit()">
                 <option value="">All Departments</option>
                 @foreach($departments as $dept)
-                    <option value="{{ $dept->department_id }}" @selected(($filters['department'] ?? null) === $dept->department_id)>
+                    <option value="{{ $dept->department_id }}" @selected((string) ($filters['department'] ?? '') === (string) $dept->department_id)>
                         {{ $dept->name }}
                     </option>
                 @endforeach
             </select>
+            <select name="sort" class="hims-input hims-select" style="width:185px;padding:7px 12px;font-size:13px" onchange="this.form.submit()">
+                <option value="name_asc" @selected(($filters['sort'] ?? 'name_asc') === 'name_asc')>Sort: Name (A–Z)</option>
+                <option value="name_desc" @selected(($filters['sort'] ?? '') === 'name_desc')>Sort: Name (Z–A)</option>
+                <option value="hire_desc" @selected(($filters['sort'] ?? '') === 'hire_desc')>Sort: Hire Date (Newest)</option>
+                <option value="hire_asc" @selected(($filters['sort'] ?? '') === 'hire_asc')>Sort: Hire Date (Oldest)</option>
+                <option value="department" @selected(($filters['sort'] ?? '') === 'department')>Sort: Department</option>
+                <option value="code" @selected(($filters['sort'] ?? '') === 'code')>Sort: Employee Code</option>
+            </select>
             <button type="submit" class="btn-hims btn-hims-primary btn-sm"><i class="bi bi-search"></i> Filter</button>
-            @if(($filters['q'] ?? '') !== '' || ($filters['department'] ?? null))
+            @if(($filters['q'] ?? '') !== '' || ($filters['department'] ?? '') !== '' || (($filters['sort'] ?? 'name_asc') !== 'name_asc'))
                 <a href="{{ route('employees.index') }}" class="btn-hims btn-hims-ghost btn-sm">Clear</a>
             @endif
         </form>
@@ -176,7 +184,7 @@
                 <tr>
                     <td colspan="7" class="text-center" style="color:#9ca3af;padding:48px">
                         <div style="font-size:40px;margin-bottom:10px;color:#9ca3af"><i class="bi bi-people"></i></div>
-                        @if(($filters['q'] ?? '') !== '' || ($filters['department'] ?? null))
+                        @if(($filters['q'] ?? '') !== '' || ($filters['department'] ?? '') !== '')
                             No employees match that filter.
                             <a href="{{ route('employees.index') }}" class="text-primary-hims">Clear the filter</a>.
                         @else

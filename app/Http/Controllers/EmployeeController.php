@@ -33,20 +33,37 @@ class EmployeeController extends Controller
             ->selectSub(fn ($q) => $q->from('users')->whereColumn('users.employee_id', 'e.employee_id')->orderByDesc('users.id')->limit(1)->select('users.access_expires_at'), 'account_expires_at');
 
         if ($search = trim((string) $request->query('q'))) {
-            $employees->where(function ($q) use ($search) {
-                $q->where('e.first_name', 'like', "%{$search}%")
-                    ->orWhere('e.last_name', 'like', "%{$search}%")
-                    ->orWhere('e.employee_code', 'like', "%{$search}%")
-                    ->orWhere('e.email', 'like', "%{$search}%");
+            $terms = preg_split('/\s+/', $search, -1, PREG_SPLIT_NO_EMPTY) ?: [$search];
+            $employees->where(function ($q) use ($terms) {
+                foreach ($terms as $term) {
+                    $q->where(function ($sub) use ($term) {
+                        $sub->where('e.first_name', 'like', "%{$term}%")
+                            ->orWhere('e.last_name', 'like', "%{$term}%")
+                            ->orWhere('e.employee_code', 'like', "%{$term}%")
+                            ->orWhere('e.email', 'like', "%{$term}%");
+                    });
+                }
             });
         }
 
-        if ($dept = $request->query('department')) {
+        $dept = $request->query('department');
+        if ($dept !== null && $dept !== '') {
             $employees->where('e.department_id', $dept);
         }
 
-        $employees = $this->scopeToVisibleEmployees($employees)
-            ->orderBy('e.last_name')->paginate(20)->withQueryString();
+        $sort = (string) $request->query('sort', 'name_asc');
+        $employees = $this->scopeToVisibleEmployees($employees);
+
+        match ($sort) {
+            'name_desc' => $employees->orderByDesc('e.last_name')->orderByDesc('e.first_name'),
+            'hire_desc' => $employees->orderByDesc('e.hire_date')->orderBy('e.last_name'),
+            'hire_asc' => $employees->orderBy('e.hire_date')->orderBy('e.last_name'),
+            'department' => $employees->orderBy('d.name')->orderBy('e.last_name'),
+            'code' => $employees->orderBy('e.employee_code'),
+            default => $employees->orderBy('e.last_name')->orderBy('e.first_name'),
+        };
+
+        $employees = $employees->paginate(20)->withQueryString();
 
         foreach ($employees as $emp) {
             if ($emp->phone) {
@@ -109,7 +126,7 @@ class EmployeeController extends Controller
         return view('employees.index', [
             'employees' => $employees,
             'departments' => DB::table('departments')->orderBy('name')->get(),
-            'filters' => ['q' => $search, 'department' => $dept],
+            'filters' => ['q' => $search, 'department' => $dept, 'sort' => $sort],
             'deptChartData' => $deptChartData,
             'statusChartData' => $statusChartData,
         ]);
