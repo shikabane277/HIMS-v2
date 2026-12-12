@@ -30,16 +30,16 @@ class Hr3EnhancementsTest extends TestCase
         $this->get('/')->assertOk()->assertSee('Sign in to HR3')->assertSee('HR1');
     }
 
-    public function test_idle_session_ends_on_the_landing_page_after_two_minutes(): void
+    public function test_idle_session_ends_on_the_landing_page_after_three_minutes(): void
     {
-        $this->assertSame(120, EnforceSessionTimeout::idleTimeoutSeconds());
+        $this->assertSame(180, EnforceSessionTimeout::idleTimeoutSeconds());
 
         $user = $this->user('staff');
-        $this->actingAs($user)->withSession(['hims_last_activity' => time() - 130])
+        $this->actingAs($user)->withSession(['hims_last_activity' => time() - 185])
             ->get(route('dashboard'))
             ->assertRedirect(route('landing', ['timeout' => 1]));
 
-        $this->get(route('landing', ['timeout' => 1]))->assertSee('signed out after 2 minutes');
+        $this->get(route('landing', ['timeout' => 1]))->assertSee('signed out after 3 minutes');
     }
 
     public function test_deactivated_session_lands_with_reason(): void

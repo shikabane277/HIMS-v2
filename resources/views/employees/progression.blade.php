@@ -14,18 +14,17 @@
         </p>
     </div>
     <div class="d-flex gap-2">
+        @can('view-employees')
         <a href="{{ route('employees.index') }}" class="btn-hims btn-hims-ghost">
             <i class="bi bi-arrow-left"></i> Back to Directory
         </a>
+        @else
+        <a href="{{ route('dashboard') }}" class="btn-hims btn-hims-ghost">
+            <i class="bi bi-arrow-left"></i> Back to Dashboard
+        </a>
+        @endcan
     </div>
 </div>
-
-@if(session('success'))
-    <div class="hims-alert success mb-3" data-auto-dismiss><i class="bi bi-check-circle-fill"></i> {{ session('success') }}</div>
-@endif
-@if(session('error'))
-    <div class="hims-alert error mb-3" data-auto-dismiss><i class="bi bi-exclamation-circle-fill"></i> {{ session('error') }}</div>
-@endif
 
 {{-- Overview Stats --}}
 <div class="row g-3 mb-4">

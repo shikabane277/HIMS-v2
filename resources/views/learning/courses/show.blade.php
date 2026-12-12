@@ -36,13 +36,6 @@
     </div>
 </div>
 
-@if(session('success'))
-    <div class="hims-alert success mb-3" data-auto-dismiss><i class="bi bi-check-circle-fill"></i> {{ session('success') }}</div>
-@endif
-@if(session('error'))
-    <div class="hims-alert error mb-3" data-auto-dismiss><i class="bi bi-exclamation-circle-fill"></i> {{ session('error') }}</div>
-@endif
-
 <div class="row g-3 mb-4">
     <div class="col-md-3 col-6">
         <div class="stat-card animate-in">

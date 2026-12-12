@@ -12,12 +12,6 @@
     <a href="{{ route('settings.system-administration') }}" class="btn-hims btn-hims-ghost"><i class="bi bi-arrow-left"></i> System Administration</a>
 </div>
 
-@if(session('success'))
-    <div class="hims-alert success mb-3" data-auto-dismiss><i class="bi bi-check-circle-fill"></i> {{ session('success') }}</div>
-@endif
-@if(session('error'))
-    <div class="hims-alert error mb-3" data-auto-dismiss><i class="bi bi-exclamation-circle-fill"></i> {{ session('error') }}</div>
-@endif
 @if($errors->any())
     <div class="hims-alert error mb-3"><i class="bi bi-exclamation-circle-fill"></i> {{ $errors->first() }}</div>
 @endif

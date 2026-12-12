@@ -71,7 +71,7 @@ class AlertDismissContractTest extends TestCase
 
         // Floors, not inventories: they exist so a regex that stopped matching
         // fails loudly instead of passing with nothing to check.
-        $this->assertGreaterThanOrEqual(15, count($flashes),
+        $this->assertGreaterThanOrEqual(10, count($flashes),
             'Found only '.count($flashes).' flash alerts across the views — the scan has likely gone blind.');
         $this->assertGreaterThanOrEqual(20, count($banners),
             'Found only '.count($banners).' standing alerts across the views — the scan has likely gone blind.');

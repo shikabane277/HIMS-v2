@@ -11,6 +11,10 @@
     // not run.
     $sessionIsOver = $session->status === 'completed' || \Carbon\Carbon::parse($session->session_date)->isPast();
     $empId = auth()->user()->employee_id ?? null;
+    $isRegistered = $empId && DB::table('training_registrations')
+        ->where('session_id', $session->session_id)
+        ->where('employee_id', $empId)
+        ->exists();
     $hasAttended = $sessionIsOver && $empId && DB::table('training_registrations')
         ->where('session_id', $session->session_id)
         ->where('employee_id', $empId)
@@ -24,10 +28,14 @@
 @endphp
 <div class="d-flex justify-content-between align-items-center mb-4">
     <a href="{{ route('training.index') }}" class="btn-hims btn-hims-ghost"><i class="bi bi-arrow-left"></i> Back</a>
+    @if($isRegistered)
+        <span class="hims-badge green"><i class="bi bi-check2-circle"></i> Registered</span>
+    @elseif(! $sessionIsOver)
     <form method="POST" action="{{ route('training.register', $session->session_id) }}">
         @csrf
         <button type="submit" class="btn-hims btn-hims-primary"><i class="bi bi-person-check"></i> Register Me</button>
     </form>
+    @endif
 </div>
 
 <div class="row g-3">

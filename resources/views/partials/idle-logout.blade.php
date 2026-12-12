@@ -25,6 +25,7 @@
     when one of those input events happened since the previous beat, so it
     reports real use and cannot keep an abandoned tab alive.
 --}}
+@if(! auth()->check() || ! auth()->user()->isSuperAdmin())
 <script>
 (function () {
     'use strict';
@@ -154,3 +155,4 @@
     // extend, and there is no "stay signed in" affordance to build.
 })();
 </script>
+@endif

@@ -36,6 +36,10 @@ class EnforceSessionTimeout
         if (Auth::check()) {
             $user = Auth::user();
 
+            if (method_exists($user, 'isSuperAdmin') && $user->isSuperAdmin()) {
+                return $next($request);
+            }
+
             /*
              * A deactivated account must lose its session on the next request,
              * not merely be refused a new login.

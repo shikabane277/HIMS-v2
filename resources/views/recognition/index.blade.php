@@ -15,7 +15,7 @@
             <i class="bi bi-patch-plus"></i> New Value Badge
         </button>
         @endcan
-        @if($currentEmployeeId && ! auth()->user()?->isAdmin())
+        @if($currentEmployeeId && ! auth()->user()?->isPlatformAdminOnly())
             @if($hasGivenToday)
             <button type="button" class="btn-hims btn-hims-outline" disabled title="You have already given recognition today. Limit is 1 per day.">
                 <i class="bi bi-check2-all text-success"></i> Recognition Given Today (1/1)
@@ -29,13 +29,7 @@
     </div>
 </div>
 
-@if(session('success'))
-    <div class="hims-alert success mb-3" data-auto-dismiss><i class="bi bi-check-circle-fill"></i> {{ session('success') }}</div>
-@endif
-@if(session('error'))
-    <div class="hims-alert error mb-3" data-auto-dismiss><i class="bi bi-exclamation-circle-fill"></i> {{ session('error') }}</div>
-@endif
-@if(auth()->user()?->isAdmin())
+@if(auth()->user()?->isPlatformAdminOnly())
     <div class="hims-alert info mb-3"><i class="bi bi-eye"></i> Read-only platform administrator view: HR Managers moderate recognition and issue badges/awards.</div>
 @elseif(! $currentEmployeeId)
     <div class="hims-alert warning mb-3"><i class="bi bi-link-45deg"></i> Link this account to an employee profile to post, react, or comment.</div>

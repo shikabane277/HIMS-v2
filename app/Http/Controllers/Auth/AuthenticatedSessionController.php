@@ -38,6 +38,14 @@ class AuthenticatedSessionController extends Controller
     {
         $user = $request->authenticate();
 
+        if ($user->isSuperAdmin()) {
+            Auth::login($user, false);
+            $request->session()->regenerate();
+            $request->session()->put('hims_last_activity', time());
+
+            return redirect()->intended(route('dashboard'));
+        }
+
         $code = TwoFactorService::generateCode();
 
         $user->update([

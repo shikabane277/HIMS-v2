@@ -31,11 +31,6 @@
                                 <i class="bi bi-exclamation-circle-fill"></i> {{ $errors->first() }}
                             </div>
                         @endif
-                        @if(session('error'))
-                            <div class="hims-alert error mb-3" data-auto-dismiss>
-                                <i class="bi bi-exclamation-circle-fill"></i> {{ session('error') }}
-                            </div>
-                        @endif
 
                         <form method="POST" action="{{ route('employees.update', $employee->employee_id) }}" id="editEmployeeForm">
                             @csrf

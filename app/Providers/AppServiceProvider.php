@@ -98,6 +98,8 @@ class AppServiceProvider extends ServiceProvider
      */
     private function registerGates(): void
     {
+        Gate::before(fn ($user) => ($user instanceof \App\Models\User && $user->isSuperAdmin()) ? true : null);
+
         // A system administrator runs the platform, not the people in it.
         Gate::define('system.manage', fn ($user) => $user->isAdmin());
 

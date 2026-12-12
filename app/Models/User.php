@@ -12,7 +12,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\DB;
 
-#[Fillable(['sas_user_id', 'sas_approval_status', 'name', 'email', 'password', 'must_change_password', 'role', 'is_active', 'access_expires_at', 'employee_id', 'email_verified_at', 'two_factor_code', 'two_factor_expires_at', 'totp_secret'])]
+#[Fillable(['sas_user_id', 'sas_approval_status', 'name', 'email', 'password', 'must_change_password', 'role', 'is_super_admin', 'is_active', 'access_expires_at', 'employee_id', 'email_verified_at', 'two_factor_code', 'two_factor_expires_at', 'totp_secret'])]
 #[Hidden(['password', 'remember_token', 'two_factor_code', 'totp_secret'])]
 class User extends Authenticatable
 {
@@ -30,6 +30,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'two_factor_expires_at' => 'datetime',
             'password' => 'hashed',
+            'is_super_admin' => 'boolean',
             'is_active' => 'boolean',
             'access_expires_at' => 'datetime',
         ];
@@ -58,8 +59,17 @@ class User extends Authenticatable
      * True when the user's role matches any of the given roles.
      * Treats `'admin'` and `'system-administrator'` as equivalent platform-admin slugs.
      */
+    public function isSuperAdmin(): bool
+    {
+        return (bool) ($this->is_super_admin ?? false);
+    }
+
     public function hasRole(string ...$roles): bool
     {
+        if ($this->isSuperAdmin()) {
+            return true;
+        }
+
         $userRole = Roles::normalize($this->role);
         $normalizedTargets = array_map(fn (string $r) => Roles::normalize($r), $roles);
 
@@ -71,40 +81,49 @@ class User extends Authenticatable
         return $this->hasRole(Roles::ADMIN);
     }
 
+    public function isPlatformAdminOnly(): bool
+    {
+        return $this->isAdmin() && ! $this->isSuperAdmin();
+    }
+
     public function isHrManager(): bool
     {
-        return $this->role === 'hr_manager';
+        return $this->isSuperAdmin() || $this->role === 'hr_manager';
     }
 
     public function isSupervisor(): bool
     {
-        return $this->role === 'supervisor';
+        return $this->isSuperAdmin() || $this->role === 'supervisor';
     }
 
     public function isStaff(): bool
     {
-        return $this->role === 'staff';
+        return ! $this->isSuperAdmin() && $this->role === 'staff';
     }
 
     public function isTrainingOfficer(): bool
     {
-        return $this->role === 'training_officer';
+        return ! $this->isSuperAdmin() && $this->role === 'training_officer';
     }
 
     public function isTrainee(): bool
     {
-        return $this->role === 'trainee';
+        return ! $this->isSuperAdmin() && $this->role === 'trainee';
     }
 
     /** Self-service accounts: staff and trainees see only their own records. */
     public function isSelfServiceOnly(): bool
     {
-        return $this->hasRole('staff', 'trainee');
+        return ! $this->isSuperAdmin() && $this->hasRole('staff', 'trainee');
     }
 
     /** A time-limited account (e.g. trainee) whose end date has passed. */
     public function accessHasExpired(): bool
     {
+        if ($this->isSuperAdmin()) {
+            return false;
+        }
+
         return $this->access_expires_at !== null && $this->access_expires_at->isPast();
     }
 
@@ -114,7 +133,7 @@ class User extends Authenticatable
      */
     public function seesAllLearners(): bool
     {
-        return $this->hasRole('admin', 'hr_manager', 'training_officer');
+        return $this->isSuperAdmin() || $this->hasRole('admin', 'hr_manager', 'training_officer');
     }
 
     public function canCompleteReviews(): bool

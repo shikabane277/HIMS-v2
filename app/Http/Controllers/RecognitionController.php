@@ -250,7 +250,7 @@ class RecognitionController extends Controller
 
     public function storePost(Request $request, NotificationService $notifications)
     {
-        abort_if(auth()->user()?->isAdmin(), 403, 'System Administrators have read-only access to Social Recognition.');
+        abort_if(auth()->user()?->isPlatformAdminOnly(), 403, 'System Administrators have read-only access to Social Recognition.');
 
         $authorId = $this->currentEmployeeId();
 
@@ -348,7 +348,7 @@ class RecognitionController extends Controller
 
     public function react(Request $request, string $postId, NotificationService $notifications)
     {
-        abort_if(auth()->user()?->isAdmin(), 403, 'System Administrators have read-only access to Social Recognition.');
+        abort_if(auth()->user()?->isPlatformAdminOnly(), 403, 'System Administrators have read-only access to Social Recognition.');
 
         $employeeId = $this->currentEmployeeId();
 
@@ -394,7 +394,7 @@ class RecognitionController extends Controller
 
     public function storeComment(Request $request, string $postId, NotificationService $notifications)
     {
-        abort_if(auth()->user()?->isAdmin(), 403, 'System Administrators have read-only access to Social Recognition.');
+        abort_if(auth()->user()?->isPlatformAdminOnly(), 403, 'System Administrators have read-only access to Social Recognition.');
 
         $authorId = $this->currentEmployeeId();
 
