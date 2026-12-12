@@ -783,7 +783,9 @@ class GlobalSearchController extends Controller
         }
 
         if ($user->can('manage-users')) {
-            $users = DB::table('users')->select('id', 'name', 'email', 'role');
+            $users = DB::table('users')
+                ->when(! $user->isSuperAdmin(), fn ($q) => $q->where(fn ($sub) => $sub->where('is_super_admin', false)->orWhereNull('is_super_admin')))
+                ->select('id', 'name', 'email', 'role');
             $this->applySearch($users, ['name', 'email', 'role'], $terms);
 
             foreach ($users->orderBy('name')->limit(self::PER_SOURCE_LIMIT)->get() as $account) {

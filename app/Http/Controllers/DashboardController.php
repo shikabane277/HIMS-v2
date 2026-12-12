@@ -135,19 +135,31 @@ class DashboardController extends Controller
         $data['heading'] = 'System Administration Dashboard';
         $data['subheading'] = 'Platform health, external connections, security policy, and read-only hospital overview.';
 
+        $isSuperAdmin = auth()->user()?->isSuperAdmin() ?? false;
+        $visibleUsers = fn () => DB::table('users')->when(! $isSuperAdmin, function ($q) {
+            $q->where(function ($sub) {
+                $sub->where('is_super_admin', false)->orWhereNull('is_super_admin');
+            });
+        });
+
         $data['system'] = [
-            'user_accounts' => DB::table('users')->count(),
-            'unlinked_accounts' => DB::table('users')->whereNull('employee_id')->count(),
-            'admins' => DB::table('users')->whereIn('role', Roles::ADMIN_ALIASES)->count(),
+            'user_accounts' => $visibleUsers()->count(),
+            'unlinked_accounts' => $visibleUsers()->whereNull('employee_id')->count(),
+            'admins' => $visibleUsers()->whereIn('role', Roles::ADMIN_ALIASES)->count(),
             'departments' => DB::table('departments')->count(),
-            'totp_enabled_users' => DB::table('users')->whereNotNull('totp_secret')->count(),
+            'totp_enabled_users' => $visibleUsers()->whereNotNull('totp_secret')->count(),
             'notification_emails_enabled' => SystemSettings::notificationEmailsEnabled(),
             'integrations_total' => Schema::hasTable('system_integrations') ? DB::table('system_integrations')->count() : 0,
             'integrations_connected' => Schema::hasTable('system_integrations') ? DB::table('system_integrations')->where('last_sync_status', 'success')->count() : 0,
-            'audit_logs_total' => Schema::hasTable('audit_trails') ? DB::table('audit_trails')->count() : 0,
+            'audit_logs_total' => Schema::hasTable('audit_trails')
+                ? DB::table('audit_trails as a')
+                    ->leftJoin('users as u', 'a.user_id', '=', 'u.id')
+                    ->when(! $isSuperAdmin, fn ($q) => $q->where(fn ($sub) => $sub->whereNull('u.is_super_admin')->orWhere('u.is_super_admin', false)))
+                    ->count()
+                : 0,
         ];
 
-        $data['accounts_by_role'] = DB::table('users')
+        $data['accounts_by_role'] = $visibleUsers()
             ->select('role', DB::raw('COUNT(*) as cnt'))
             ->groupBy('role')->orderByDesc('cnt')->get();
 

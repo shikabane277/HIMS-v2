@@ -24,7 +24,8 @@ class UserController extends Controller
 {
     public function index(Request $request)
     {
-        $query = User::query();
+        $viewer = $request->user();
+        $query = User::visibleTo($viewer);
 
         if ($search = trim((string) $request->input('search'))) {
             $query->where(function ($q) use ($search) {
@@ -45,7 +46,7 @@ class UserController extends Controller
         }
 
         $users = $query->paginate(25)->withQueryString();
-        $total = User::count();
+        $total = User::visibleTo($viewer)->count();
 
         $employees = DB::table('employees')
             ->whereNotIn('employee_id', function ($q) {
@@ -60,9 +61,9 @@ class UserController extends Controller
                 'total' => $total,
                 'stats' => [
                     'total' => $total,
-                    'admins' => User::whereIn('role', Roles::ADMIN_ALIASES)->count(),
-                    'managers' => User::whereIn('role', ['hr_manager', 'supervisor'])->count(),
-                    'locked' => User::whereNotNull('locked_until')->where('locked_until', '>', now())->count(),
+                    'admins' => User::visibleTo($viewer)->whereIn('role', Roles::ADMIN_ALIASES)->count(),
+                    'managers' => User::visibleTo($viewer)->whereIn('role', ['hr_manager', 'supervisor'])->count(),
+                    'locked' => User::visibleTo($viewer)->whereNotNull('locked_until')->where('locked_until', '>', now())->count(),
                 ],
                 'users' => $users->items(),
                 'html' => view('users._table_rows', compact('users'))->render(),
@@ -73,7 +74,7 @@ class UserController extends Controller
         $aiIncludeComments = SystemSettings::aiIncludeComments();
         $aiRedactNames = SystemSettings::aiRedactNames();
 
-        $roleCounts = User::query()->selectRaw('role, COUNT(*) as c')->groupBy('role')->pluck('c', 'role');
+        $roleCounts = User::visibleTo($viewer)->selectRaw('role, COUNT(*) as c')->groupBy('role')->pluck('c', 'role');
 
         return view('users.index', compact('users', 'total', 'employees', 'aiIncludeComments', 'aiRedactNames', 'roleCounts'));
     }
@@ -203,10 +204,10 @@ class UserController extends Controller
                     'employee_id' => $user->employee_id,
                 ],
                 'stats' => [
-                    'total' => User::count(),
-                    'admins' => User::whereIn('role', Roles::ADMIN_ALIASES)->count(),
-                    'managers' => User::whereIn('role', ['hr_manager', 'supervisor'])->count(),
-                    'locked' => User::whereNotNull('locked_until')->where('locked_until', '>', now())->count(),
+                    'total' => User::visibleTo($request->user())->count(),
+                    'admins' => User::visibleTo($request->user())->whereIn('role', Roles::ADMIN_ALIASES)->count(),
+                    'managers' => User::visibleTo($request->user())->whereIn('role', ['hr_manager', 'supervisor'])->count(),
+                    'locked' => User::visibleTo($request->user())->whereNotNull('locked_until')->where('locked_until', '>', now())->count(),
                 ],
             ]);
         }
@@ -216,6 +217,7 @@ class UserController extends Controller
 
     public function edit(User $user)
     {
+        abort_if($user->isSuperAdmin() && ! auth()->user()?->isSuperAdmin(), 404);
         $employees = DB::table('employees')
             ->where(function ($q) use ($user) {
                 $q->whereNotIn('employee_id', function ($sq) {
@@ -230,6 +232,7 @@ class UserController extends Controller
 
     public function update(Request $request, User $user)
     {
+        abort_if($user->isSuperAdmin() && ! $request->user()?->isSuperAdmin(), 404);
         $email = strtolower(trim((string) $request->email));
         $request->merge(['email' => $email]);
 
@@ -294,6 +297,7 @@ class UserController extends Controller
 
     public function unlockAccount($id)
     {
+        abort_if(User::where('id', $id)->where('is_super_admin', true)->exists() && ! auth()->user()?->isSuperAdmin(), 404);
         DB::table('users')->where('id', $id)->update([
             'locked_until' => null,
             'failed_login_attempts' => 0,
@@ -363,6 +367,12 @@ class UserController extends Controller
 
         $logs = DB::table('audit_trails as a')
             ->leftJoin('users as u', 'a.user_id', '=', 'u.id')
+            ->when(! $request->user()?->isSuperAdmin(), function ($q) {
+                $q->where(function ($sub) {
+                    $sub->whereNull('u.is_super_admin')
+                        ->orWhere('u.is_super_admin', false);
+                });
+            })
             ->when($resourceType, fn ($q) => $q->where('a.resource_type', $resourceType))
             ->when($resourceId, fn ($q) => $q->where('a.resource_id', $resourceId))
             ->select('a.*', 'u.name as actor_name')
@@ -380,6 +390,7 @@ class UserController extends Controller
 
     public function destroy(User $user)
     {
+        abort_if($user->isSuperAdmin() && ! auth()->user()?->isSuperAdmin(), 404);
         if ($user->id === auth()->id()) {
             return back()->with('error', 'You cannot delete your own account.');
         }
@@ -398,6 +409,7 @@ class UserController extends Controller
     public function toggleActive($id)
     {
         $user = User::findOrFail($id);
+        abort_if($user->isSuperAdmin() && ! auth()->user()?->isSuperAdmin(), 404);
         if ($user->id === auth()->id()) {
             return back()->with('error', 'You cannot deactivate your own account.');
         }
@@ -429,7 +441,7 @@ class UserController extends Controller
 
     private function adminCount(): int
     {
-        return User::whereIn('role', Roles::ADMIN_ALIASES)->where('is_active', true)->count();
+        return User::visibleTo(null)->whereIn('role', Roles::ADMIN_ALIASES)->where('is_active', true)->count();
     }
 
     private function recordAndNotifySasAccountRequest(User $user): void

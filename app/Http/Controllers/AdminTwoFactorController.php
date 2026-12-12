@@ -24,6 +24,7 @@ class AdminTwoFactorController extends Controller
         ]);
 
         $target = User::findOrFail($id);
+        abort_if($target->isSuperAdmin() && ! $request->user()?->isSuperAdmin(), 404);
 
         $target->forceFill([
             'two_factor_code' => null,

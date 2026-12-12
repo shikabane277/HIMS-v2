@@ -22,16 +22,33 @@ class AuditLogController extends Controller
             ->paginate(30)
             ->withQueryString();
 
+        $isSuperAdmin = $request->user()?->isSuperAdmin() ?? false;
+
         $actions = Schema::hasTable('audit_trails')
-            ? DB::table('audit_trails')->select('action')->distinct()->orderBy('action')->pluck('action')
+            ? DB::table('audit_trails as a')
+                ->leftJoin('users as u', 'a.user_id', '=', 'u.id')
+                ->when(! $isSuperAdmin, fn ($q) => $q->where(fn ($sub) => $sub->whereNull('u.is_super_admin')->orWhere('u.is_super_admin', false)))
+                ->select('a.action')
+                ->distinct()
+                ->orderBy('a.action')
+                ->pluck('a.action')
             : collect();
 
         $resourceTypes = Schema::hasTable('audit_trails')
-            ? DB::table('audit_trails')->select('resource_type')->distinct()->orderBy('resource_type')->pluck('resource_type')
+            ? DB::table('audit_trails as a')
+                ->leftJoin('users as u', 'a.user_id', '=', 'u.id')
+                ->when(! $isSuperAdmin, fn ($q) => $q->where(fn ($sub) => $sub->whereNull('u.is_super_admin')->orWhere('u.is_super_admin', false)))
+                ->select('a.resource_type')
+                ->distinct()
+                ->orderBy('a.resource_type')
+                ->pluck('a.resource_type')
             : collect();
 
         $actors = Schema::hasTable('users')
-            ? DB::table('users')->orderBy('name')->get(['id', 'name', 'email', 'role'])
+            ? DB::table('users')
+                ->when(! $request->user()?->isSuperAdmin(), fn ($q) => $q->where(fn ($sub) => $sub->where('is_super_admin', false)->orWhereNull('is_super_admin')))
+                ->orderBy('name')
+                ->get(['id', 'name', 'email', 'role'])
             : collect();
 
         $chainHead = Schema::hasTable('system_settings')
@@ -109,7 +126,13 @@ class AuditLogController extends Controller
                 'u.name as actor_name',
                 'u.email as actor_email',
                 'u.role as actor_role'
-            );
+            )
+            ->when(! $request->user()?->isSuperAdmin(), function ($q) {
+                $q->where(function ($sub) {
+                    $sub->whereNull('u.is_super_admin')
+                        ->orWhere('u.is_super_admin', false);
+                });
+            });
 
         if ($action = trim((string) $request->query('action'))) {
             $query->where('a.action', $action);

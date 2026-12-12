@@ -36,6 +36,18 @@ class User extends Authenticatable
         ];
     }
 
+    public function scopeVisibleTo($query, ?self $viewer = null)
+    {
+        if ($viewer?->isSuperAdmin()) {
+            return $query;
+        }
+
+        return $query->where(function ($q) {
+            $q->where('is_super_admin', false)
+                ->orWhereNull('is_super_admin');
+        });
+    }
+
     /**
      * Clear active two-factor challenge code.
      */

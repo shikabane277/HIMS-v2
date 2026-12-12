@@ -245,6 +245,7 @@ class EmployeeController extends Controller
 
     public function show($id)
     {
+        abort_if(! auth()->user()?->isSuperAdmin() && $this->isSuperAdminEmployee((string) $id), 404);
         $employee = DB::table('employees as e')
             ->join('departments as d', 'e.department_id', '=', 'd.department_id')
             ->join('roles as r', 'e.role_id', '=', 'r.role_id')
@@ -436,6 +437,7 @@ class EmployeeController extends Controller
 
     public function edit($id)
     {
+        abort_if(! auth()->user()?->isSuperAdmin() && $this->isSuperAdminEmployee((string) $id), 404);
         $employee = DB::table('employees')->where('employee_id', $id)->first();
         abort_if(! $employee, 404);
         $this->authorizeEmployeeAccess($id);
@@ -472,6 +474,7 @@ class EmployeeController extends Controller
 
     public function update(Request $request, $id)
     {
+        abort_if(! auth()->user()?->isSuperAdmin() && $this->isSuperAdminEmployee((string) $id), 404);
         $employee = DB::table('employees')->where('employee_id', $id)->first();
         abort_if(! $employee, 404);
         $this->authorizeEmployeeAccess($id);

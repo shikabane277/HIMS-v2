@@ -95,9 +95,32 @@ abstract class Controller
      * @param  string  $employeeColumn  qualified employees.employee_id column
      * @param  string  $departmentColumn  unused, kept so existing calls stay valid
      */
+    protected function excludeSuperAdminEmployees($query, string $employeeColumn = 'e.employee_id')
+    {
+        if (auth()->user()?->isSuperAdmin()) {
+            return $query;
+        }
+
+        return $query->whereNotIn($employeeColumn, function ($q) {
+            $q->select('employee_id')
+                ->from('users')
+                ->where('is_super_admin', true)
+                ->whereNotNull('employee_id');
+        });
+    }
+
+    protected function isSuperAdminEmployee(string $employeeId): bool
+    {
+        return DB::table('users')
+            ->where('is_super_admin', true)
+            ->where('employee_id', $employeeId)
+            ->exists();
+    }
+
     protected function scopeToVisibleEmployees($query, string $employeeColumn = 'e.employee_id', string $departmentColumn = 'e.department_id')
     {
         $user = auth()->user();
+        $query = $this->excludeSuperAdminEmployees($query, $employeeColumn);
 
         if (! $user || $this->seesAllEmployees()) {
             return $query;
